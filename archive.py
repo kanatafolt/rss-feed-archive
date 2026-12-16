@@ -62,8 +62,7 @@ def resolve(handle, directory):
     return channel
 
 
-def collect(handle, directory):
-    channel = resolve(handle, directory)
+def read_feed(channel, handle):
     urls = [
         f"https://www.youtube.com/feeds/videos.xml?channel_id={channel}",
         f"https://www.youtube.com/feeds/videos.xml?playlist_id=UU{channel[2:]}",
@@ -80,32 +79,58 @@ def collect(handle, directory):
         except (URLError, TimeoutError, ET.ParseError, ValueError) as error:
             print(f"{handle} {url}: {error}")
     else:
-        raise RuntimeError("All feed requests failed")
+        return read_video_tab(channel)
 
+    return [{"video_id": entry.findtext("yt:videoId", namespaces=NS),
+             "title": entry.findtext("a:title", namespaces=NS),
+             "published": entry.findtext("a:published", namespaces=NS)}
+            for entry in reversed(feed.findall("a:entry", NS))]
+
+
+def read_video_tab(channel):
+    from yt_dlp import YoutubeDL
+
+    print(f"::warning::RSS unavailable for {channel}, using Videos tab")
+    with YoutubeDL({"extract_flat": True, "playlistend": 15, "quiet": True,
+                    "socket_timeout": 20}) as ydl:
+        tab = ydl.extract_info(f"https://www.youtube.com/channel/{channel}/videos",
+                               download=False)
+    if tab.get("channel_id") != channel or not tab.get("entries"):
+        raise ValueError("Missing or unexpected Videos tab")
+    return [{"video_id": v["id"], "title": v["title"], "published": None}
+            for v in reversed(tab["entries"])
+            if v.get("live_status") in (None, "not_live")]
+
+
+def collect(handle, directory):
+    channel = resolve(handle, directory)
     path = directory / f"{channel}.jsonl"
-    seen = set()
+    records = {}
     if path.exists():
         with path.open(encoding="utf-8") as f:
-            seen = {json.loads(line)["video_id"] for line in f}
+            for line in f:
+                record = json.loads(line)
+                records[record["video_id"]] = record
 
-    records = []
-    for entry in feed.findall("a:entry", NS):
-        vid = entry.findtext("yt:videoId", namespaces=NS)
-        if not vid or vid in seen:
+    initial = len(records)
+    changed = False
+    for item in read_feed(channel, handle):
+        vid = item["video_id"]
+        if not vid:
             continue
-        seen.add(vid)
-        records.append({
-            "video_id": vid, "channel_id": channel,
-            "title": entry.findtext("a:title", namespaces=NS),
-            "published": entry.findtext("a:published", namespaces=NS),
-            "url": f"https://www.youtube.com/watch?v={vid}",
-        })
-    if records:
-        directory.mkdir(exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            for record in sorted(records, key=lambda r: r["published"]):
+        if vid in records:
+            if records[vid]["published"] or not item["published"]:
+                continue
+        records[vid] = {**item, "channel_id": channel,
+                        "url": f"https://www.youtube.com/watch?v={vid}"}
+        changed = True
+    if changed:
+        temp = path.with_suffix(".tmp")
+        with temp.open("w", encoding="utf-8") as f:
+            for record in records.values():
                 print(json.dumps(record, ensure_ascii=False), file=f)
-    return len(records)
+        temp.replace(path)
+    return len(records) - initial
 
 
 def main():
