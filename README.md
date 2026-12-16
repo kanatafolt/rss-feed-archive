@@ -1,0 +1,2 @@
+# rss-feed-archive
+ホヨバゲーなどのYouTubeチャンネルの更新情報をRSSフィードで定期取得して保管するGitHub Actions用publicリポジトリ
