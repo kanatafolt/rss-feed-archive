@@ -66,7 +66,7 @@ def resolve(handle, directory):
 
 
 def preview(text):
-    return next((line.strip()[:120] for line in (text or "").splitlines() if line.strip()), None)
+    return next((line.strip()[:120] for line in (text or "").splitlines() if line.strip(" \t　-=━─－ー_＿＊*◆◇・～~")), None)
 
 
 class DescriptionMeta(HTMLParser):

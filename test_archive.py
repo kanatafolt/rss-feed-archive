@@ -86,6 +86,7 @@ class ArchiveTest(unittest.TestCase):
                 self.assertEqual(record["published"], video["published"])
 
     def test_preview(self):
+        self.assertEqual(archive.preview("-----\n本文"), "本文")
         self.assertEqual(archive.preview("  \r\n 一行目  \n二行目"), "一行目")
         self.assertEqual(archive.preview("字" * 130), "字" * 120)
         self.assertIsNone(archive.preview(" \n"))
