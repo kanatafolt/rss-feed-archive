@@ -32,3 +32,17 @@ class ArchiveTest(unittest.TestCase):
     def test_continue_after_failure(self, collect, channels):
         self.assertEqual(archive.main(), 1)
         self.assertEqual(collect.call_count, 2)
+
+    @patch("archive.read_feed")
+    def test_backfill_after_outage(self, feed):
+        video = {"video_id": "abc", "title": "動画", "published": None}
+        dated = dict(video, published="2026-01-01T00:00:00Z")
+        feed.side_effect = [[video], [dated], [video]]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            channel = "UC" + "b" * 22
+            (directory / "@test.txt").write_text(channel)
+            for expected in (1, 0, 0):
+                self.assertEqual(archive.collect("@test", directory), expected)
+            record = json.loads((directory / f"{channel}.jsonl").read_text())
+            self.assertEqual(record["published"], dated["published"])
