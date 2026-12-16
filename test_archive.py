@@ -28,7 +28,7 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(archive.collect("@test", directory), 0)
             record = json.loads((directory / f"{channel}.jsonl").read_text())
             self.assertEqual(record["title"], "ライブ配信")
-            self.assertEqual(record["description_preview"], "概要")
+            self.assertEqual(record["description_preview"], "概要 次の行")
             self.watch.assert_not_called()
             self.assertEqual(record["url"], "https://www.youtube.com/watch?v=abc")
             self.assertEqual(fetch.call_count, 3)
@@ -87,7 +87,8 @@ class ArchiveTest(unittest.TestCase):
 
     def test_preview(self):
         self.assertEqual(archive.preview("-----\n本文"), "本文")
-        self.assertEqual(archive.preview("  \r\n 一行目  \n二行目"), "一行目")
+        self.assertEqual(archive.preview("  \r\n 一行目  \n二行目"), "一行目 二行目")
+        self.assertEqual(archive.preview("あ" * 118 + "\r\n\n---\nいろ"), "あ" * 118 + " い")
         self.assertEqual(archive.preview("字" * 130), "字" * 120)
         self.assertIsNone(archive.preview(" \n"))
 
@@ -110,4 +111,4 @@ class ArchiveTest(unittest.TestCase):
         page = '<meta name="description" content="短縮版 &amp; 説明">'
         self.assertEqual(archive.page_preview(page, "abc"), "短縮版 & 説明")
         page += r'{"attributedDescription":{"content":"本文\n次の行"}}'
-        self.assertEqual(archive.page_preview(page, "abc"), "本文")
+        self.assertEqual(archive.page_preview(page, "abc"), "本文 次の行")

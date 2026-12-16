@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -66,7 +67,9 @@ def resolve(handle, directory):
 
 
 def preview(text):
-    return next((line.strip()[:120] for line in (text or "").splitlines() if line.strip(" \t　-=━─－ー_＿＊*◆◇・～~")), None)
+    lines = (line.strip() for line in (text or "").splitlines())
+    body = " ".join(line for line in lines if line.strip("-=━─－ー_＿＊*◆◇・～~"))
+    return body[:120].rstrip() or None
 
 
 class DescriptionMeta(HTMLParser):
@@ -220,14 +223,14 @@ def collect(handle, directory):
         records[vid] = {**item, "channel_id": channel,
                         "url": f"https://www.youtube.com/watch?v={vid}"}
         changed = True
-    # Only query individual pages once per video. RSS can fill empty values later.
+    refresh = os.getenv("REFRESH_PREVIEWS") == "true"
     pending = [vid for vid, row in records.items()
-               if not row.get("description_preview")
-               and ("description_preview" not in row or vid in new_ids)]
+               if refresh or (not row.get("description_preview")
+                              and ("description_preview" not in row or vid in new_ids))]
     if pending:
         with ThreadPoolExecutor(max_workers=2) as pool:
             for vid, snippet in zip(pending, pool.map(watch_preview, pending)):
-                records[vid]["description_preview"] = snippet
+                records[vid]["description_preview"] = snippet or records[vid].get("description_preview")
         changed = True
     if changed:
         temp = path.with_suffix(".tmp")
