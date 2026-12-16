@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from urllib.parse import quote
@@ -11,7 +12,8 @@ from urllib.request import Request, urlopen
 from urllib.error import URLError
 
 
-NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+NS = {"media": "http://search.yahoo.com/mrss/",
+      "a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
 
 
 def channels():
@@ -63,6 +65,27 @@ def resolve(handle, directory):
     return channel
 
 
+def preview(text):
+    return next((line.strip()[:120] for line in (text or "").splitlines() if line.strip()), None)
+
+
+def watch_preview(vid):
+    try:
+        request = Request(f"https://www.youtube.com/watch?v={quote(vid)}&hl=ja&gl=JP",
+                          headers={"Accept-Language": "ja-JP,ja;q=0.9"})
+        with urlopen(request, timeout=10) as response:
+            page = response.read().decode("utf-8")
+        match = re.search(r'ytInitialPlayerResponse\s*=\s*', page)
+        if match:
+            player, _ = json.JSONDecoder().raw_decode(page, match.end())
+            details = player.get("videoDetails", {})
+            if details.get("videoId") == vid:
+                return preview(details.get("shortDescription"))
+    except (OSError, ValueError) as error:
+        print(f"Description unavailable for {vid}: {error}")
+    return None
+
+
 def read_feed(channel, handle):
     urls = [
         f"https://www.youtube.com/feeds/videos.xml?channel_id={channel}",
@@ -85,6 +108,7 @@ def read_feed(channel, handle):
 
     return [{"video_id": entry.findtext("yt:videoId", namespaces=NS),
              "title": entry.findtext("a:title", namespaces=NS),
+             "description_preview": preview(entry.findtext("media:group/media:description", namespaces=NS)),
              "published": entry.findtext("a:published", namespaces=NS)}
             for entry in reversed(feed.findall("a:entry", NS))]
 
@@ -99,7 +123,8 @@ def read_video_tab(channel):
                                download=False)
     if tab.get("channel_id") != channel or not tab.get("entries"):
         raise ValueError("Missing or unexpected Videos tab")
-    return [{"video_id": v["id"], "title": v["title"], "published": None}
+    return [{"video_id": v["id"], "title": v["title"], "published": None,
+             "description_preview": preview(v.get("description"))}
             for v in reversed(tab["entries"])
             if v.get("live_status") in (None, "not_live")]
 
@@ -123,6 +148,7 @@ def collect(handle, directory):
                 records[record["video_id"]] = record
 
     initial = len(records)
+    new_ids = set()
     changed = False
     items = read_feed(channel, handle)
     hour = datetime.now(UTC).strftime("%Y-%m-%dT%H:00:00+00:00")
@@ -147,12 +173,19 @@ def collect(handle, directory):
         if not vid:
             continue
         previous = records.get(vid)
+        if not previous:
+            new_ids.add(vid)
         if previous:
             title = prefer_title(previous.get("title"), item.get("title"))
             if title != previous.get("title"):
                 previous["title"] = title
                 changed = True
-            item = {**item, "title": title}
+            snippet = item.get("description_preview")
+            if snippet and not previous.get("description_preview"):
+                previous["description_preview"] = snippet
+                changed = True
+            item = {**item, "title": title,
+                    "description_preview": previous.get("description_preview")}
         if previous and previous["published"]:
             if not previous.get("published_estimated") or not item["published"]:
                 continue
@@ -160,6 +193,15 @@ def collect(handle, directory):
             item = {**item, "published": hour, "published_estimated": True}
         records[vid] = {**item, "channel_id": channel,
                         "url": f"https://www.youtube.com/watch?v={vid}"}
+        changed = True
+    # Only query individual pages once per video. RSS can fill empty values later.
+    pending = [vid for vid, row in records.items()
+               if not row.get("description_preview")
+               and ("description_preview" not in row or vid in new_ids)]
+    if pending:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for vid, snippet in zip(pending, pool.map(watch_preview, pending)):
+                records[vid]["description_preview"] = snippet
         changed = True
     if changed:
         temp = path.with_suffix(".tmp")

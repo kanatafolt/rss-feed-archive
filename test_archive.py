@@ -9,13 +9,17 @@ import archive
 
 
 class ArchiveTest(unittest.TestCase):
+    def setUp(self):
+        self.watch = self.enterContext(patch("archive.watch_preview", return_value=None))
+
     @patch("archive.urlopen")
     def test_cache_and_deduplication(self, fetch):
         channel = "UC" + "a" * 22
         page = f'<link rel="canonical" href="https://www.youtube.com/channel/{channel}">'
         feed = f"""<feed xmlns="{archive.NS['a']}" xmlns:yt="{archive.NS['yt']}">
           <yt:channelId>{channel}</yt:channelId>
-          <entry><yt:videoId>abc</yt:videoId><title>ライブ配信</title>
+          <entry><media:group xmlns:media="http://search.yahoo.com/mrss/"><media:description>概要
+次の行</media:description></media:group><yt:videoId>abc</yt:videoId><title>ライブ配信</title>
           <published>2026-01-01T00:00:00Z</published></entry></feed>"""
         fetch.side_effect = [io.BytesIO(s.encode()) for s in (page, feed, feed)]
         with tempfile.TemporaryDirectory() as tmp:
@@ -24,6 +28,8 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(archive.collect("@test", directory), 0)
             record = json.loads((directory / f"{channel}.jsonl").read_text())
             self.assertEqual(record["title"], "ライブ配信")
+            self.assertEqual(record["description_preview"], "概要")
+            self.watch.assert_not_called()
             self.assertEqual(record["url"], "https://www.youtube.com/watch?v=abc")
             self.assertEqual(fetch.call_count, 3)
 
@@ -78,3 +84,8 @@ class ArchiveTest(unittest.TestCase):
                 record = json.loads((directory / f"{channel}.jsonl").read_text())
                 self.assertEqual(record["title"], title)
                 self.assertEqual(record["published"], video["published"])
+
+    def test_preview(self):
+        self.assertEqual(archive.preview("  \r\n 一行目  \n二行目"), "一行目")
+        self.assertEqual(archive.preview("字" * 130), "字" * 120)
+        self.assertIsNone(archive.preview(" \n"))
