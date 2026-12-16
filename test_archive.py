@@ -1,0 +1,34 @@
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import archive
+
+
+class ArchiveTest(unittest.TestCase):
+    @patch("archive.urlopen")
+    def test_cache_and_deduplication(self, fetch):
+        channel = "UC" + "a" * 22
+        page = f'<link rel="canonical" href="https://www.youtube.com/channel/{channel}">'
+        feed = f"""<feed xmlns="{archive.NS['a']}" xmlns:yt="{archive.NS['yt']}">
+          <yt:channelId>{channel}</yt:channelId>
+          <entry><yt:videoId>abc</yt:videoId><title>ライブ配信</title>
+          <published>2026-01-01T00:00:00Z</published></entry></feed>"""
+        fetch.side_effect = [io.BytesIO(s.encode()) for s in (page, feed, feed)]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.assertEqual(archive.collect("@test", directory), 1)
+            self.assertEqual(archive.collect("@test", directory), 0)
+            record = json.loads((directory / f"{channel}.jsonl").read_text())
+            self.assertEqual(record["title"], "ライブ配信")
+            self.assertEqual(record["url"], "https://www.youtube.com/watch?v=abc")
+            self.assertEqual(fetch.call_count, 3)
+
+    @patch("archive.channels", return_value=["@a", "@b"])
+    @patch("archive.collect", side_effect=[TimeoutError("timeout"), 1])
+    def test_continue_after_failure(self, collect, channels):
+        self.assertEqual(archive.main(), 1)
+        self.assertEqual(collect.call_count, 2)
