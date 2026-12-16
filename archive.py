@@ -223,6 +223,12 @@ def collect(handle, directory):
         records[vid] = {**item, "channel_id": channel,
                         "url": f"https://www.youtube.com/watch?v={vid}"}
         changed = True
+    for vid, record in records.items():
+        thumbnail = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+        if record.get("thumbnail_url") != thumbnail:
+            record["thumbnail_url"] = thumbnail
+            changed = True
+
     refresh = os.getenv("REFRESH_PREVIEWS") == "true"
     pending = [vid for vid, row in records.items()
                if refresh or (not row.get("description_preview")

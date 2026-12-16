@@ -31,6 +31,7 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(record["description_preview"], "概要 次の行")
             self.watch.assert_not_called()
             self.assertEqual(record["url"], "https://www.youtube.com/watch?v=abc")
+            self.assertEqual(record["thumbnail_url"], "https://i.ytimg.com/vi/abc/hqdefault.jpg")
             self.assertEqual(fetch.call_count, 3)
 
     @patch("archive.channels", return_value=["@a", "@b"])
