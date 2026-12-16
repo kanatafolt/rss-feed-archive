@@ -62,3 +62,19 @@ class ArchiveTest(unittest.TestCase):
                 record = json.loads((directory / f"{channel}.jsonl").read_text())
                 self.assertEqual(record["published"], "2026-12-16T07:00:00+00:00")
                 self.assertTrue(record["published_estimated"])
+
+    @patch("archive.read_video_tab")
+    @patch("archive.read_feed")
+    def test_localized_title_preserves_date(self, feed, tab):
+        video = {"video_id": "abc", "title": "Trailer", "published": "2026-01-01T00:00:00Z"}
+        feed.side_effect = [[video.copy()], [video.copy()], [video.copy()]]
+        tab.side_effect = [[], [dict(video, title="予告編", published=None)], []]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            channel = "UC" + "d" * 22
+            (directory / "@test.txt").write_text(channel)
+            for title in ("Trailer", "予告編", "予告編"):
+                archive.collect("@test", directory)
+                record = json.loads((directory / f"{channel}.jsonl").read_text())
+                self.assertEqual(record["title"], title)
+                self.assertEqual(record["published"], video["published"])
