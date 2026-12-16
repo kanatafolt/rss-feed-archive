@@ -89,3 +89,24 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(archive.preview("  \r\n 一行目  \n二行目"), "一行目")
         self.assertEqual(archive.preview("字" * 130), "字" * 120)
         self.assertIsNone(archive.preview(" \n"))
+
+    @patch("archive.read_feed")
+    def test_preview_survives_date_update(self, feed):
+        self.watch.return_value = "冒頭"
+        video = {"video_id": "abc", "title": "動画", "published": None}
+        feed.side_effect = [[video], [dict(video, published="2026-01-01T00:00:00Z")]]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            channel = "UC" + "e" * 22
+            (directory / "@test.txt").write_text(channel)
+            archive.collect("@test", directory)
+            archive.collect("@test", directory)
+            record = json.loads((directory / f"{channel}.jsonl").read_text())
+            self.assertEqual(record["description_preview"], "冒頭")
+            self.watch.assert_called_once_with("abc")
+
+    def test_page_preview(self):
+        page = '<meta name="description" content="短縮版 &amp; 説明">'
+        self.assertEqual(archive.page_preview(page, "abc"), "短縮版 & 説明")
+        page += r'{"attributedDescription":{"content":"本文\n次の行"}}'
+        self.assertEqual(archive.page_preview(page, "abc"), "本文")

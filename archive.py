@@ -69,18 +69,44 @@ def preview(text):
     return next((line.strip()[:120] for line in (text or "").splitlines() if line.strip()), None)
 
 
+class DescriptionMeta(HTMLParser):
+    description = None
+
+    def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        if tag == "meta" and fields.get("name") == "description":
+            self.description = preview(fields.get("content"))
+
+
+def page_preview(page, vid):
+    decoder = json.JSONDecoder()
+    for key in ("videoDetails", "attributedDescription"):
+        for match in re.finditer(r'"' + key + r'"\s*:\s*', page):
+            try:
+                data, _ = decoder.raw_decode(page, match.end())
+            except ValueError:
+                continue
+            if not isinstance(data, dict):
+                continue
+            if key == "videoDetails" and data.get("videoId") != vid:
+                continue
+            snippet = preview(data.get("shortDescription" if key == "videoDetails" else "content"))
+            if snippet:
+                return snippet
+    parser = DescriptionMeta()
+    parser.feed(page.partition("</head>")[0])
+    if parser.description and not parser.description.startswith(("Enjoy the videos", "YouTube でお気に入り")):
+        return parser.description
+    return None
+
+
 def watch_preview(vid):
     try:
         request = Request(f"https://www.youtube.com/watch?v={quote(vid)}&hl=ja&gl=JP",
                           headers={"Accept-Language": "ja-JP,ja;q=0.9"})
         with urlopen(request, timeout=10) as response:
             page = response.read().decode("utf-8")
-        match = re.search(r'ytInitialPlayerResponse\s*=\s*', page)
-        if match:
-            player, _ = json.JSONDecoder().raw_decode(page, match.end())
-            details = player.get("videoDetails", {})
-            if details.get("videoId") == vid:
-                return preview(details.get("shortDescription"))
+        return page_preview(page, vid)
     except (OSError, ValueError) as error:
         print(f"Description unavailable for {vid}: {error}")
     return None
