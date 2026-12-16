@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from urllib.parse import quote
 from pathlib import Path
@@ -114,13 +115,18 @@ def collect(handle, directory):
 
     initial = len(records)
     changed = False
-    for item in read_feed(channel, handle):
+    items = read_feed(channel, handle)
+    hour = datetime.now(UTC).strftime("%Y-%m-%dT%H:00:00+00:00")
+    for item in items:
         vid = item["video_id"]
         if not vid:
             continue
-        if vid in records:
-            if records[vid]["published"] or not item["published"]:
+        previous = records.get(vid)
+        if previous and previous["published"]:
+            if not previous.get("published_estimated") or not item["published"]:
                 continue
+        if not item["published"]:
+            item = {**item, "published": hour, "published_estimated": True}
         records[vid] = {**item, "channel_id": channel,
                         "url": f"https://www.youtube.com/watch?v={vid}"}
         changed = True

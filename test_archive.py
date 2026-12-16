@@ -46,3 +46,19 @@ class ArchiveTest(unittest.TestCase):
                 self.assertEqual(archive.collect("@test", directory), expected)
             record = json.loads((directory / f"{channel}.jsonl").read_text())
             self.assertEqual(record["published"], dated["published"])
+            self.assertNotIn("published_estimated", record)
+
+    @patch("archive.read_feed", return_value=[{"video_id": "abc", "published": None}])
+    @patch("archive.datetime")
+    def test_first_hour_is_preserved(self, clock, feed):
+        from datetime import datetime, UTC
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            channel = "UC" + "c" * 22
+            (directory / "@test.txt").write_text(channel)
+            for hour in (7, 8):
+                clock.now.return_value = datetime(2026, 12, 16, hour, 59, 59, tzinfo=UTC)
+                archive.collect("@test", directory)
+                record = json.loads((directory / f"{channel}.jsonl").read_text())
+                self.assertEqual(record["published"], "2026-12-16T07:00:00+00:00")
+                self.assertTrue(record["published_estimated"])
