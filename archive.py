@@ -71,6 +71,7 @@ def read_feed(channel, handle):
     for url in urls:
         try:
             request = Request(url, headers={"User-Agent": "rss-feed-archive/1.0",
+                                            "Accept-Language": "ja-JP,ja;q=0.9",
                                             "Accept": "application/atom+xml, application/xml"})
             with urlopen(request, timeout=20) as response:
                 feed = ET.parse(response).getroot()
@@ -80,7 +81,7 @@ def read_feed(channel, handle):
         except (URLError, TimeoutError, ET.ParseError, ValueError) as error:
             print(f"{handle} {url}: {error}")
     else:
-        return read_video_tab(channel)
+        return None
 
     return [{"video_id": entry.findtext("yt:videoId", namespaces=NS),
              "title": entry.findtext("a:title", namespaces=NS),
@@ -91,8 +92,8 @@ def read_feed(channel, handle):
 def read_video_tab(channel):
     from yt_dlp import YoutubeDL
 
-    print(f"::warning::RSS unavailable for {channel}, using Videos tab")
     with YoutubeDL({"extract_flat": True, "playlistend": 15, "quiet": True,
+                    "extractor_args": {"youtube": {"lang": ["ja"]}},
                     "socket_timeout": 20}) as ydl:
         tab = ydl.extract_info(f"https://www.youtube.com/channel/{channel}/videos",
                                download=False)
@@ -101,6 +102,14 @@ def read_video_tab(channel):
     return [{"video_id": v["id"], "title": v["title"], "published": None}
             for v in reversed(tab["entries"])
             if v.get("live_status") in (None, "not_live")]
+
+
+def prefer_title(current, candidate):
+    if not candidate:
+        return current
+    if not current or re.search(r"[ぁ-ヿ一-鿿]", candidate):
+        return candidate
+    return current
 
 
 def collect(handle, directory):
@@ -117,11 +126,33 @@ def collect(handle, directory):
     changed = False
     items = read_feed(channel, handle)
     hour = datetime.now(UTC).strftime("%Y-%m-%dT%H:00:00+00:00")
+    if items is None:
+        print(f"::warning::RSS unavailable for {channel}, using Videos tab")
+        items = read_video_tab(channel)
+    elif any(r.get("title") and not re.search(r"[ぁ-ヿ一-鿿]", r["title"])
+             for r in [*records.values(), *items]):
+        try:
+            titles = {v["video_id"]: v["title"] for v in read_video_tab(channel)}
+        except Exception as error:
+            print(f"::warning::Japanese title lookup failed for {channel}: {error}")
+            titles = {}
+        for entry in [*records.values(), *items]:
+            title = prefer_title(entry.get("title"), titles.get(entry["video_id"]))
+            if title != entry.get("title"):
+                entry["title"] = title
+                changed = True
+
     for item in items:
         vid = item["video_id"]
         if not vid:
             continue
         previous = records.get(vid)
+        if previous:
+            title = prefer_title(previous.get("title"), item.get("title"))
+            if title != previous.get("title"):
+                previous["title"] = title
+                changed = True
+            item = {**item, "title": title}
         if previous and previous["published"]:
             if not previous.get("published_estimated") or not item["published"]:
                 continue
