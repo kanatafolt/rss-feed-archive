@@ -6,7 +6,8 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import quote
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+from urllib.error import URLError
 
 
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
@@ -63,11 +64,23 @@ def resolve(handle, directory):
 
 def collect(handle, directory):
     channel = resolve(handle, directory)
-    url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel}"
-    with urlopen(url, timeout=20) as response:
-        feed = ET.parse(response).getroot()
-    if feed.findtext("yt:channelId", namespaces=NS) != channel:
-        raise ValueError("Unexpected feed channel")
+    urls = [
+        f"https://www.youtube.com/feeds/videos.xml?channel_id={channel}",
+        f"https://www.youtube.com/feeds/videos.xml?playlist_id=UU{channel[2:]}",
+    ]
+    for url in urls:
+        try:
+            request = Request(url, headers={"User-Agent": "rss-feed-archive/1.0",
+                                            "Accept": "application/atom+xml, application/xml"})
+            with urlopen(request, timeout=20) as response:
+                feed = ET.parse(response).getroot()
+            if feed.findtext("yt:channelId", namespaces=NS) not in (channel, channel[2:]):
+                raise ValueError("Unexpected feed channel")
+            break
+        except (URLError, TimeoutError, ET.ParseError, ValueError) as error:
+            print(f"{handle} {url}: {error}")
+    else:
+        raise RuntimeError("All feed requests failed")
 
     path = directory / f"{channel}.jsonl"
     seen = set()
