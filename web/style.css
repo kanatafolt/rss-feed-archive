@@ -20,7 +20,6 @@ h1 {margin:0;font-size:32px;letter-spacing:.03em}
 button {display:grid;place-items:center;color:#686c82;font-weight:bold;padding:0;height:38px;position:relative}
 button:is(:hover,[aria-pressed=true]),section a:hover h2 {color:var(--accent)}
 #tabs button[aria-pressed=true]:after {content:"";position:absolute;inset:auto 0 -13px;height:3px;background:currentColor;border-radius:4px}
-select {background:white;border:1px solid #dddfea;border-radius:10px;padding:0 10px;width:165px;height:38px;font-size:13px}
 #views {background:#ebedf4;padding:3px;border-radius:10px}
 #views button {width:37px;height:32px;border-radius:8px}
 #views [aria-pressed=true] {background:white;box-shadow:0 1px 4px #25215c20}
@@ -31,8 +30,8 @@ section {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 22p
 .art:before,.art:after {content:"";position:absolute;border:1px solid #ffffff50;border-radius:48%;width:120%;height:150%;transform:rotate(-23deg);top:39%;left:-4%;background:#ffffff16;box-shadow:0 0 0 12px #ffffff0d,0 0 0 25px #ffffff0d;z-index:-1}
 .art:after {top:-104%;left:-22%;transform:rotate(18deg)}
 strong {font-size:17px;padding:12px;text-align:center;overflow-wrap:anywhere}
-img {position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .25s}
-a:hover img {transform:scale(1.045)}
+.art img {position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+a:hover .art img {transform:scale(1.045)}
 .art svg {position:absolute;bottom:10px;right:10px;background:#12152aba;padding:5px;box-sizing:content-box;border-radius:50%}
 .info {margin:14px 2px 0;overflow-wrap:anywhere}
 b {font-size:12px;color:var(--color)}
@@ -53,7 +52,7 @@ footer {margin:44px 0;padding-top:20px;border-top:1px solid #dddfea;line-height:
  .heading {margin:24px 0 14px}
  h1 {font-size:25px}
  .bar {flex-wrap:wrap;justify-content:space-between;margin-bottom:18px}
- #tabs {order:1;width:100%}
+ #tabs {gap:14px;font-size:12px}
  section {gap:24px 12px}
  h2 {font-size:14px;-webkit-line-clamp:3}
  b,time {font-size:11px}
@@ -62,4 +61,36 @@ footer {margin:44px 0;padding-top:20px;border-top:1px solid #dddfea;line-height:
  .info {margin:8px 0 0}
  .list a {gap:10px}
  .list .art svg {display:none}
+}
+#filters {display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:26px}
+#filters button {display:flex;gap:9px;height:auto;min-height:52px;text-align:left;padding:6px 9px;border-radius:12px;border:1px solid #e1e3ef;background:white;font-size:13px;color:#393952;line-height:1.4;overflow-wrap:anywhere}
+#filters button:first-child {justify-content:center}
+#filters button:hover {border-color:#b5aafa}
+#filters button[aria-pressed=true] {color:white;background:var(--accent);border-color:var(--accent)}
+.badge {position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;color:white;font:bold 12px Arial;overflow:hidden}
+.badge img {position:absolute;width:100%;height:100%;object-fit:cover}
+#views[hidden],.row b {display:none}
+.shelves {display:block}
+article {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-bottom:28px}
+article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
+.controls button {background:white;border:1px solid #dddfea;border-radius:50%;font:24px/1 Arial;width:36px;height:36px}
+.controls button:disabled {opacity:.35;cursor:default}
+.row {grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:clamp(235px,23%,310px);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#d0cee4 transparent;padding-bottom:12px}
+.row a {scroll-snap-align:start}
+.row a:focus-visible {outline-offset:-2px}
+.row .info {margin-top:8px}
+@media(prefers-reduced-motion:no-preference){.row {scroll-behavior:smooth}}
+@media(max-width:1050px){#filters {grid-template-columns:repeat(4,1fr)}}
+@media(max-width:730px){
+ #filters {grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}
+ #filters button {font-size:11px;gap:5px;padding:5px}
+ #filters .badge {width:28px;height:28px;font-size:10px}
+ #views button {width:30px}
+ .bar {gap:4px;flex-wrap:nowrap}
+ #tabs {gap:10px;font-size:12px}
+ .row {grid-auto-columns:72%;gap:12px}
+}
+@media(max-width:380px){
+ #filters button {flex-direction:column;text-align:center;justify-content:center}
+ #tabs {gap:7px;font-size:11px}
 }

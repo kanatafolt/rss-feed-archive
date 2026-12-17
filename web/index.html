@@ -15,12 +15,13 @@
 </div></header>
 <main class="wrap">
   <div class="heading"><h1>最新動画</h1><span id="count"></span></div>
+  <nav id="filters" aria-label="ゲーム選択"></nav>
   <div class="bar">
     <div id="tabs">
-      <button aria-pressed="true">各チャンネルの最新</button>
-      <button aria-pressed="false">すべての動画</button>
+      <button aria-pressed="true">すべての動画</button>
+      <button aria-pressed="false">各最新1本</button>
+      <button aria-pressed="false">ゲーム別</button>
     </div>
-    <select aria-label="チャンネル"><option value="">全チャンネル</option></select>
     <div id="views">
       <button aria-label="グリッド表示" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
       <button aria-label="リスト表示" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>

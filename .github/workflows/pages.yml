@@ -6,7 +6,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ['web/**', 'build_pages.py', '.github/workflows/pages.yml', 'archive/**', 'channels.csv']
+    paths: ['web/**', 'build_pages.py', 'channel_icons.py', '.github/workflows/pages.yml', 'archive/**', 'channels.csv']
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,8 @@ jobs:
           ref: main
           persist-credentials: false
       - run: python3 build_pages.py
+      - run: python3 channel_icons.py
+        continue-on-error: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

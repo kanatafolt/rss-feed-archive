@@ -36,8 +36,23 @@ main で channels.csv、archive.py、ワークフローのいずれかを更新�
 
 ## 最新動画の一覧
 
-[Reel Shelf](https://kanatafolt.github.io/rss-feed-archive/) は登録中の各チャンネルの最新1本を公開日時順に表示します。「すべての動画」に切り替えると登録中のチャンネルの保存履歴を検索できます。推定日時が同じ場合はファイル内で先にある動画を優先します。
+[Reel Shelf](https://kanatafolt.github.io/rss-feed-archive/) は登録中の全動画を新着順に表示します。「各最新1本」で各チャンネルの新着を比較できます。[ゲーム別](https://kanatafolt.github.io/rss-feed-archive/#games) は行ごとに左右にスクロールできます。ゲーム選択と検索は表示を切り替えても維持します。推定日時が同じ場合はファイル内で先にある動画を優先します。
 
 Settings → Pages → Source は GitHub Actions を使用します。独立した Publish video list が取得処理の終了後（一部失敗時も含む）に main の保存データから再生成します。新しいチャンネルは取得後にハンドル名で表示されます。表示名は build_pages.py の NAMES で指定できます。
 
 ローカル確認には python3 build_pages.py を実行し、python3 -m http.server 8000 --directory _site で配信します。
+
+公開時のみ channel_icons.py で公式チャンネルの画像を取得します。取得できない場合は略称を表示します。
+
+### 画面の復元
+
+改修前のタグは [pages-v1](https://github.com/kanatafolt/rss-feed-archive/tree/pages-v1) です。今後も大きな変更の前に公開中のコミットに新しいタグを付けます。
+作業ツリーがクリーンな最新の main から復元用ブランチを作り、次の操作で表示部分だけを戻せます。archive/、channels.csv、収集処理はそのまま残ります。
+
+```sh
+git restore --source=pages-v1 -- web/ build_pages.py .github/workflows/pages.yml
+python3 build_pages.py
+git diff --stat
+```
+
+確認後、変更をコミットして main に反映すると再公開されます。旧版のワークフローは channel_icons.py を使用しません。
