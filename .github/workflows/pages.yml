@@ -1,0 +1,38 @@
+name: Publish video list
+on:
+  workflow_run:
+    workflows: ["Archive YouTube videos"]
+    branches: [main]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['web/**', 'build_pages.py', '.github/workflows/pages.yml', 'archive/**', 'channels.csv']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # The collector can commit after the triggering run's head SHA.
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 build_pages.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -33,3 +33,11 @@ main で channels.csv、archive.py、ワークフローのいずれかを更新�
 ## サムネイル
 
 `thumbnail_url` に YouTube のサムネイル画像（hqdefault.jpg、通常480×360）の直リンクを保存します。画像本体は保存しません。動画の削除や非公開化で画像が表示できなくなることがあります。
+
+## 最新動画の一覧
+
+[Reel Shelf](https://kanatafolt.github.io/rss-feed-archive/) は登録中の各チャンネルの最新1本を公開日時順に表示します。「すべての動画」に切り替えると登録中のチャンネルの保存履歴を検索できます。推定日時が同じ場合はファイル内で先にある動画を優先します。
+
+Settings → Pages → Source は GitHub Actions を使用します。独立した Publish video list が取得処理の終了後（一部失敗時も含む）に main の保存データから再生成します。新しいチャンネルは取得後にハンドル名で表示されます。表示名は build_pages.py の NAMES で指定できます。
+
+ローカル確認には python3 build_pages.py を実行し、python3 -m http.server 8000 --directory _site で配信します。
