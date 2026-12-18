@@ -18,7 +18,7 @@ h1 {margin:0;font-size:32px;letter-spacing:.03em}
 .bar {gap:14px;border-bottom:1px solid #dddfea;padding-bottom:12px;margin-bottom:26px}
 #tabs {margin-right:auto;gap:28px}
 button {display:grid;place-items:center;color:#686c82;font-weight:bold;padding:0;height:38px;position:relative}
-button:is(:hover,[aria-pressed=true]),section a:hover h2 {color:var(--accent)}
+button:is(:hover,[aria-pressed=true]),.video:hover {color:var(--accent)}
 #tabs button[aria-pressed=true]:after {content:"";position:absolute;inset:auto 0 -13px;height:3px;background:currentColor;border-radius:4px}
 #views {background:#ebedf4;padding:3px;border-radius:10px}
 #views button {width:37px;height:32px;border-radius:8px}
@@ -31,7 +31,7 @@ section {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 22p
 .art:after {top:-104%;left:-22%;transform:rotate(18deg)}
 strong {font-size:17px;padding:12px;text-align:center;overflow-wrap:anywhere}
 .art img {position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .25s}
-a:hover .art img {transform:scale(1.045)}
+.card:has(.video:hover) .art img {transform:scale(1.045)}
 .art svg {position:absolute;bottom:10px;right:10px;background:#12152aba;padding:5px;box-sizing:content-box;border-radius:50%}
 .info {margin:14px 2px 0;overflow-wrap:anywhere}
 b {font-size:12px;color:var(--color)}
@@ -40,7 +40,7 @@ h2 {font-size:16px;line-height:1.55;margin:6px 0 8px;display:-webkit-box;-webkit
 time,footer {color:#686d81;font-size:12px}
 footer {margin:44px 0;padding-top:20px;border-top:1px solid #dddfea;line-height:1.8}
 .list {grid-template-columns:1fr;gap:16px}
-.list a {display:grid;grid-template-columns:min(34%,210px) 1fr;gap:18px;align-items:center;border-bottom:1px solid #e3e5ee;padding-bottom:16px}
+.list .card {display:grid;grid-template-columns:min(34%,210px) 1fr;gap:18px;align-items:center;border-bottom:1px solid #e3e5ee;padding-bottom:16px}
 .list .info {margin:0}
 .list h2 {-webkit-line-clamp:unset}
 @media(max-width:1100px){section {grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -59,7 +59,7 @@ footer {margin:44px 0;padding-top:20px;border-top:1px solid #dddfea;line-height:
  .art {border-radius:9px}
  strong {font-size:12px}
  .info {margin:8px 0 0}
- .list a {gap:10px}
+ .list .card {gap:10px}
  .list .art svg {display:none}
 }
 #filters {display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:26px}
@@ -76,8 +76,8 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
 .controls button {background:white;border:1px solid #dddfea;border-radius:50%;font:24px/1 Arial;width:36px;height:36px}
 .controls button:disabled {opacity:.35;cursor:default}
 .row {grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:clamp(235px,23%,310px);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#d0cee4 transparent;padding-bottom:12px}
-.row a {scroll-snap-align:start}
-.row a:focus-visible {outline-offset:-2px}
+.row .card {scroll-snap-align:start}
+.row .video:focus-visible:after {outline-offset:-2px}
 .row .info {margin-top:8px}
 @media(prefers-reduced-motion:no-preference){.row {scroll-behavior:smooth}}
 @media(max-width:1150px){#filters {grid-template-columns:repeat(4,1fr)}}
@@ -94,3 +94,10 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
  #filters button {flex-direction:column;text-align:center;justify-content:center}
  #tabs {gap:7px;font-size:11px}
 }
+
+.card {position:relative;isolation:isolate}
+.video:after {content:"";position:absolute;inset:0;border-radius:12px}
+.video:focus-visible:after {outline:2px solid var(--accent)}
+.channel {position:relative;z-index:1}
+.channel:after {content:" ↗";font-size:.95em}
+.channel:hover {text-decoration:underline;text-underline-offset:3px}

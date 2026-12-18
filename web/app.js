@@ -3,29 +3,43 @@ const search = $('input');
 const results = $('section');
 const statusLine = $('[role=status]');
 const colors = ['#476fc4','#7655b2','#ce505b','#97701b','#317886','#4481ae',
-                '#596582','#21836f','#af5188','#5652be','#a94866'];
+                '#596582','#21836f','#a94866','#af5188','#5652be'];
 const format = new Intl.DateTimeFormat('sv-SE', {
   timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit',
   hour:'2-digit', minute:'2-digit'
 });
 let feed = [];
 
-function card({name, color, video}) {
-  const link = $('template').content.firstElementChild.cloneNode(true);
+function channelLink({name, handle}) {
+  const link = document.createElement('a');
+  link.className = 'channel';
+  link.href = 'https://www.youtube.com/@' + encodeURIComponent(handle.slice(1)) + '/videos';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = name;
+  link.title = name + ' の動画一覧をYouTubeで開く';
+  link.setAttribute('aria-label', link.title);
+  return link;
+}
+
+function card({channel, video}) {
+  const {name, color} = channel;
+  const tile = $('template').content.firstElementChild.cloneNode(true);
   const id = encodeURIComponent(video.id);
-  link.href = 'https://www.youtube.com/watch?v=' + id;
-  link.style.setProperty('--color', color);
-  link.querySelector('strong').textContent = name;
-  const image = link.querySelector('img');
+  const watch = tile.querySelector('.video');
+  watch.href = 'https://www.youtube.com/watch?v=' + id;
+  tile.style.setProperty('--color', color);
+  tile.querySelector('strong').textContent = name;
+  const image = tile.querySelector('img');
   image.onerror = () => image.remove();
   image.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
-  link.querySelector('b').textContent = name;
-  link.querySelector('h2').textContent = link.title = video.title;
-  const time = link.querySelector('time');
+  tile.querySelector('b').append(channelLink(channel));
+  watch.textContent = watch.title = video.title;
+  const time = tile.querySelector('time');
   time.dateTime = video.date;
   time.textContent = format.format(new Date(video.date)).replaceAll('-', '.')
     + (video.estimated ? '（推定）' : '');
-  return link;
+  return tile;
 }
 
 const normalize = value => value.normalize('NFKC').toLowerCase().trim();
@@ -63,7 +77,7 @@ function gameButton(c) {
 function shelf(c, items) {
   const group = document.createElement('article');
   const title = document.createElement('h2');
-  title.append(badge(c), c.name);
+  title.append(badge(c), channelLink(c));
   const row = document.createElement('div');
   row.className = 'row';
   row.tabIndex = 0;
@@ -107,7 +121,7 @@ function render() {
   const groups = feed.filter(c => !selected || selected === c).map(c => {
     const items = (mode === '#latest' ? c.videos.slice(0,1) : c.videos)
       .filter(v => normalize([c.name, c.handle, v.title].join(' ')).includes(query))
-      .map(video => ({video, name:c.name, color:c.color}));
+      .map(video => ({video, channel:c}));
     return {c, items};
   }).filter(group => group.items.length);
   const matches = groups.flatMap(group => group.items);
