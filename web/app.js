@@ -9,6 +9,32 @@ const format = new Intl.DateTimeFormat('sv-SE', {
   hour:'2-digit', minute:'2-digit'
 });
 let feed = [];
+const kinds = {video:'通常動画', short:'ショート', live:'ライブ', unknown:'未判定'};
+const key = 'reel-shelf.hidden-types';
+let hidden = new Set(['short']);
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (Array.isArray(saved)) hidden = new Set(saved);
+} catch { /* Storage may be disabled. */ }
+
+function setupTypes() {
+  for (const [type, name] of Object.entries(kinds)) {
+    if (type === 'unknown' && !feed.some(c => c.videos.some(v => v.type === type))) continue;
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = type;
+    box.checked = !hidden.has(type);
+    box.onchange = () => {
+      if (box.checked) hidden.delete(type);
+      else hidden.add(type);
+      try { localStorage.setItem(key, JSON.stringify([...hidden])); } catch {}
+      render();
+    };
+    label.append(box, name);
+    $('#types').append(label);
+  }
+}
 
 function channelLink({name, handle}) {
   const link = document.createElement('a');
@@ -30,6 +56,7 @@ function card({channel, video}) {
   watch.href = 'https://www.youtube.com/watch?v=' + id;
   tile.style.setProperty('--color', color);
   tile.querySelector('strong').textContent = name;
+  tile.querySelector('.kind').textContent = kinds[video.type];
   const image = tile.querySelector('img');
   image.onerror = () => image.remove();
   image.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
@@ -119,8 +146,9 @@ function render() {
   results.className = grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();
   const groups = feed.filter(c => !selected || selected === c).map(c => {
-    const items = (mode === '#latest' ? c.videos.slice(0,1) : c.videos)
-      .filter(v => normalize([c.name, c.handle, v.title].join(' ')).includes(query))
+    const filtered = c.videos.filter(v => !hidden.has(v.type))
+      .filter(v => normalize([c.name, c.handle, v.title].join(' ')).includes(query));
+    const items = (mode === '#latest' ? filtered.slice(0,1) : filtered)
       .map(video => ({video, channel:c}));
     return {c, items};
   }).filter(group => group.items.length);
@@ -128,13 +156,15 @@ function render() {
   results.replaceChildren(...(grouped ? groups.map(({c, items}) => shelf(c, items)) :
     matches.sort((a,b) => Date.parse(b.video.date) - Date.parse(a.video.date)).map(card)));
   $('#count').textContent = matches.length + ' 本';
-  statusLine.textContent = matches.length ? '' : '該当する動画がありません。';
+  statusLine.textContent = matches.length ? '' : $('#types :checked')
+    ? '該当する動画がありません。' : '表示する動画の種類を選んでください。';
 }
 
 async function init() {
   const response = await fetch('feed.json');
   if (!response.ok) throw Error(response.status);
   feed = await response.json();
+  setupTypes();
   gameButton(null);
   feed.forEach((c,i) => {
     c.color = colors[i % colors.length];

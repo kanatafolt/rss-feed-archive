@@ -39,6 +39,7 @@ def videos(handle):
         video = json.loads(line)
         records.append(dict(id=video["video_id"], title=video["title"],
                             date=video["published"],
+                            type=video.get("video_type", "unknown"),
                             estimated=video.get("published_estimated", False)))
     # Keep feed order when multiple estimated timestamps coincide.
     return sorted(records, key=lambda v: datetime.fromisoformat(v["date"]), reverse=True)

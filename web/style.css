@@ -100,3 +100,13 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
 .video:focus-visible:after {outline:2px solid var(--accent)}
 .channel {position:relative;z-index:1}
 .channel:hover {text-decoration:underline;text-underline-offset:3px}
+#types {display:flex;flex-wrap:wrap;gap:6px 18px;margin:-8px 0 18px}
+#types label {width:auto;padding:5px 0;gap:6px;background:none;font-size:13px;cursor:pointer}
+#types input {width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+#types label:has(:checked) {color:#383553;font-weight:bold}
+.kind {position:absolute;z-index:1;left:9px;top:9px;padding:4px 7px;border-radius:6px;color:white;background:#161629cc;font:bold 11px Arial,sans-serif}
+@media(max-width:500px){
+ #types {gap:4px 10px}
+ #types label {font-size:12px;gap:4px}
+ .kind {left:5px;top:5px;font-size:10px;padding:3px 5px}
+}
