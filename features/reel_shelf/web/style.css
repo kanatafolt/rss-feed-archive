@@ -229,6 +229,3 @@ dialog button:disabled {opacity:.45;cursor:default}
 }
 
 .site-nav {display:flex;align-items:center;gap:14px}
-.home {display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:#676c80;background:#f4f5fa}
-.home:hover,.home:focus-visible {color:var(--accent);background:#ebe8ff}
-#auth {overflow-wrap:anywhere}

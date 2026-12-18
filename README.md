@@ -1,6 +1,6 @@
-# ゲーム情報
+# [GitHub Pages を開く](https://kanatafolt.github.io/rss-feed-archive/)
 
-[公開トップ](https://kanatafolt.github.io/rss-feed-archive/) から各機能を開けます。
+現在は Reel Shelf に直接移動します。左上のメニューから各機能と GitHub リポジトリを開けます。
 
 | 機能 | 公開ページ | 開発・運用 |
 | --- | --- | --- |
@@ -9,8 +9,9 @@
 ## ディレクトリ
 
 ~~~
-site/                      公開トップの HTML・CSS・アイコン
+site/                      トップの転送と共通メニューの CSS・JavaScript
 shared/
+  menu.html                左ペインのリンク一覧
   games.json               共通のゲーム ID と表示名
   games.py                 ゲーム名の読み込み
 features/
@@ -44,11 +45,11 @@ python3 -m http.server 8000 --directory _site
 
 1. `features/<機能名>/` に独立した Python パッケージを作成し、データ・処理・画面・テストをそこに置きます。
 2. その直下の `build.py` に `build(site, *, online=False)` を定義します。渡された出力先の中に `index.html` と公開用ファイルを生成します。共通ビルドが自動検出し、例えば `reel_shelf` は `_site/reel-shelf/` に出力します。リンクや静的ファイルには相対パスを使います。
-3. [トップページ](site/index.html) に入口を追加します。機能ページからの戻り先は `../` です。
+3. [共通メニュー](shared/menu.html) にリンクを追加し、機能の index.html のヘッダー内に `<!-- site-menu -->` を置きます。ビルド時にメニューボタン、左ペイン、CSS、JavaScript が組み込まれます。
 4. 定期収集が必要な機能には専用ワークフローを用意します。Actions の標準トークンによる push は次のワークフローを直接起動しないため、[公開ワークフロー](.github/workflows/pages.yml) の `workflow_run.workflows` に収集ワークフロー名を追加します。公開は main の最新データから全機能をまとめて行います。
 
 ## 旧版からの移行
 
-従来のトップ URL は機能一覧になりました。旧 `#games`、`#series`、`#characters` などのブックマークは個別ページのパラメーターごと `reel-shelf/` へ転送します。外部から公開 JSON を直接読む場合は `reel-shelf/feed.json`、`reel-shelf/short.json`、`reel-shelf/live.json` を使用してください。
+トップ URL は Reel Shelf に転送します。旧 `#games`、`#series`、`#characters` などのブックマークは個別ページのパラメーターごと `reel-shelf/` へ転送します。外部から公開 JSON を直接読む場合は `reel-shelf/feed.json`、`reel-shelf/short.json`、`reel-shelf/live.json` を使用してください。
 
 再編直前のタグは [pages-v19](https://github.com/kanatafolt/rss-feed-archive/tree/pages-v19) です。以前の版を確認するには `git worktree add --detach ../reel-shelf-v19 pages-v19` で別ディレクトリを作成できます。旧構成へ戻す場合は、移行後に増えた履歴や編集内容を保持したうえで、データの配置、編集先、収集・公開ワークフローも対応する構成へ戻してください。

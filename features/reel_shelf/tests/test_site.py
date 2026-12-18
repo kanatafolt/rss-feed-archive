@@ -16,7 +16,14 @@ class SiteTests(unittest.TestCase):
             build_site(home)
             reel = home / "reel-shelf"
             self.assertIn('href="./reel-shelf/"', (home / "index.html").read_text())
-            self.assertIn('href="../"', (reel / "index.html").read_text())
+            self.assertIn("location.replace(", (home / "index.html").read_text())
+            html = (reel / "index.html").read_text()
+            self.assertIn('id="site-menu"', html)
+            self.assertIn('href="../reel-shelf/"', html)
+            self.assertIn('href="https://github.com/kanatafolt/rss-feed-archive"', html)
+            for asset in ("menu.js", "menu.css"):
+                self.assertIn(f"../{asset}?v=", html)
+                self.assertTrue((home / asset).is_file())
             for file in ["feed.json", "short.json", "live.json", "editor.js", "app.js"]:
                 self.assertTrue((reel / file).is_file())
                 self.assertFalse((home / file).exists())

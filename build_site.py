@@ -1,10 +1,25 @@
 """Assemble one GitHub Pages artifact from independent feature builders."""
 import argparse
+import hashlib
 import importlib
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+
+
+def add_menu(index):
+    html = index.read_text(encoding="utf-8")
+    if "<!-- site-menu -->" not in html:
+        return
+    menu = (ROOT / "shared/menu.html").read_text(encoding="utf-8")
+    for asset in ("menu.css", "menu.js"):
+        digest = hashlib.sha256((ROOT / "site" / asset).read_bytes()).hexdigest()[:16]
+        url = f"../{asset}?v={digest}"
+        tag = (f'<link rel="stylesheet" href="{url}">' if asset.endswith(".css")
+               else f'<script defer src="{url}"></script>')
+        html = html.replace("</title>", "</title>\n" + tag, 1)
+    index.write_text(html.replace("<!-- site-menu -->", menu), encoding="utf-8")
 
 
 def build_site(output, *, online=False):
@@ -18,6 +33,7 @@ def build_site(output, *, online=False):
         builder.build(target, online=online)
         if not (target / "index.html").is_file():
             raise ValueError(f"Missing index.html: {target}")
+        add_menu(target / "index.html")
 
 
 if __name__ == "__main__":
