@@ -40,6 +40,10 @@ function setupTypes() {
     button.dataset.type = type;
     button.textContent = name;
     button.onclick = () => {
+      if (detail && type !== activeType) {
+        selected = detail.channel;
+        exitDetail();
+      }
       activeType = type;
       render();
     };
@@ -113,6 +117,7 @@ function gameButton(c) {
   if (c) button.append(badge(c));
   button.append(c ? c.name : '全ゲーム');
   button.onclick = () => {
+    if (detail && c !== detail.channel) exitDetail();
     selected = c;
     render();
   };
@@ -161,34 +166,73 @@ function grid(items, container = results) {
   appendBatch();
 }
 
-function seriesToggle(title, name, items, row, controls) {
-  const toggle = document.createElement('button');
-  toggle.className = 'series-toggle';
-  toggle.setAttribute('aria-expanded', 'false');
-  const count = document.createElement('small');
-  count.textContent = items.length + ' 本';
-  toggle.append(name, count);
-  title.append(toggle);
+let detail = null;
+let returnLink = '';
+let returnSearch = '';
+const order = $('#detail select');
 
-  const panel = document.createElement('section');
-  panel.hidden = true;
-  panel.setAttribute('aria-label', name + 'の一覧');
-  const sort = document.createElement('select');
-  sort.hidden = true;
-  sort.setAttribute('aria-label', name + 'の並び順');
-  sort.add(new Option('新しい順', 'new'));
-  sort.add(new Option('古い順', 'old'));
-  sort.onchange = () => grid(sort.value === 'old' ? [...items].reverse() : items, panel);
-  toggle.onclick = () => {
-    const expand = panel.hidden;
-    toggle.setAttribute('aria-expanded', expand);
-    row.hidden = expand;
-    controls.hidden = expand || row.scrollWidth <= row.clientWidth + 1;
-    panel.hidden = sort.hidden = !expand;
-    sort.value = 'new';
-    grid(expand ? items : [], panel);
-  };
-  return [sort, panel];
+function seriesURL(channel, name) {
+  return '#series?' + new URLSearchParams({game:channel.handle, type:activeType, name});
+}
+
+function exitDetail() {
+  detail = null;
+  returnLink = '';
+  history.replaceState(null, '', '#series');
+}
+
+function navigate() {
+  const [mode, query] = location.hash.split('?');
+  const params = new URLSearchParams(query);
+  const channel = feed.find(c => c.handle === params.get('game'));
+  const type = params.get('type');
+  const name = params.get('name');
+  const previous = detail;
+  if (mode === '#series' && channel && name && ['video','short'].includes(type)) {
+    if (!detail) {
+      returnLink = location.hash;
+      returnSearch = search.value;
+    }
+    detail = {channel, name};
+    activeType = type;
+    search.value = '';
+    order.value = 'new';
+  } else {
+    if (previous && mode === '#series') search.value = returnSearch;
+    detail = null;
+  }
+  render();
+  if (previous && !detail && mode === '#series') {
+    const source = [...document.querySelectorAll('.series-link')].find(a => a.hash === returnLink);
+    if (source) {
+      source.focus({preventScroll:true});
+      source.scrollIntoView({block:'center'});
+    }
+  }
+}
+
+function showSeriesTabs() {
+  const {channel, name} = detail;
+  const names = seriesNames(channel.videos.filter(v => v.type === activeType).map(v => v.series));
+  const tabs = $('#mini-tabs');
+  tabs.replaceChildren();
+  for (const key of names) {
+    const link = document.createElement('a');
+    link.href = seriesURL(channel, key);
+    link.textContent = key;
+    if (key === name) link.setAttribute('aria-current', 'page');
+    tabs.append(link);
+  }
+  const current = tabs.querySelector('[aria-current]');
+  if (current) tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
+  const heading = $('#detail h2');
+  heading.replaceChildren(badge(channel), channel.name + ' / ' + name);
+  heading.focus({preventScroll:true});
+  $('.tools').scrollIntoView({block:'start'});
+}
+
+function seriesNames(names) {
+  return [...new Set(names)].sort((a,b) => Number(a === 'その他') - Number(b === 'その他'));
 }
 
 function shelf(c, items, seriesName) {
@@ -227,7 +271,15 @@ function shelf(c, items, seriesName) {
   controls.hidden = true;
   observer.observe(row);
   group.append(title, controls, row);
-  if (seriesName) group.append(...seriesToggle(title, seriesName, items, row, controls));
+  if (seriesName) {
+    const link = document.createElement('a');
+    link.className = 'series-link';
+    link.href = seriesURL(c, seriesName);
+    const count = document.createElement('small');
+    count.textContent = items.length + ' 本';
+    link.append(seriesName, count);
+    title.append(link);
+  }
   return group;
 }
 
@@ -264,13 +316,18 @@ function seriesGroup({c, items}) {
     if (!categories.has(name)) categories.set(name, []);
     categories.get(name).push(item);
   }
-  const names = [...categories.keys()].sort((a,b) => Number(a === 'その他') - Number(b === 'その他'));
+  const names = seriesNames(categories.keys());
   for (const name of names) group.append(shelf(c, categories.get(name), name));
   return group;
 }
 
 function render() {
-  const mode = location.hash;
+  const mode = detail ? '#series' : location.hash;
+  const game = detail ? detail.channel : selected;
+  const panel = $('#detail');
+  panel.hidden = !detail;
+  if (!detail) delete panel.dataset.route;
+  document.title = detail ? detail.name + ' | ' + game.name + ' | Reel Shelf' : '最新動画 | Reel Shelf';
   const grouped = mode === '#games' || mode === '#series';
   const series = mode === '#series' && ['video', 'short'].includes(activeType);
   for (const button of $('#types').children) {
@@ -278,28 +335,35 @@ function render() {
   }
   const query = normalize(search.value);
   mark('#tabs', Math.max(0, modes.indexOf(mode)));
-  mark('#filters', feed.indexOf(selected) + 1);
+  mark('#filters', feed.indexOf(game) + 1);
   mark('#views', Number(listView));
   $('#views').hidden = grouped;
-  results.className = series ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
+  results.className = detail ? 'detail-grid' : series ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();
   upcoming.disconnect();
   if (!loaded.has(activeType)) {
     results.replaceChildren();
     $('#count').textContent = '…';
     statusLine.textContent = '読み込み中…';
+    panel.hidden = true;
     loadType(activeType);
     return;
   }
-  const groups = feed.filter(c => !selected || selected === c).map(c => {
-    const filtered = c.videos.filter(v => v.type === activeType)
+  const groups = feed.filter(c => !game || game === c).map(c => {
+    const filtered = c.videos.filter(v => v.type === activeType && (!detail || v.series === detail.name))
       .filter(v => normalize([c.name, c.handle, v.title, v.series].join(' ')).includes(query));
     const items = (mode === '#latest' ? filtered.slice(0,1) : filtered)
       .map(video => ({video, channel:c}));
     return {c, items};
   }).filter(group => group.items.length);
   const matches = groups.flatMap(group => group.items);
-  if (series) {
+  if (detail) {
+    grid(order.value === 'old' ? [...matches].reverse() : matches);
+    if (panel.dataset.route !== location.hash) {
+      panel.dataset.route = location.hash;
+      showSeriesTabs();
+    }
+  } else if (series) {
     results.replaceChildren(...groups.map(seriesGroup));
   } else if (grouped) {
     results.replaceChildren(...groups.map(({c, items}) => shelf(c, items)));
@@ -331,8 +395,9 @@ async function init() {
   });
   setInterval(updateRecent, 30000);
   document.addEventListener('visibilitychange', updateRecent);
-  window.onhashchange = search.oninput = render;
-  render();
+  window.onhashchange = navigate;
+  order.onchange = search.oninput = render;
+  navigate();
 }
 init().catch(error => {
   console.error(error);

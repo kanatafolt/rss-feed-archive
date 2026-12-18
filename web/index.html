@@ -30,6 +30,17 @@
       <button aria-label="リスト表示" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
     </div>
   </div>
+  <div id="detail" hidden>
+    <nav id="mini-tabs" aria-label="シリーズ選択"></nav>
+    <a class="back" href="#series">‹ シリーズ一覧に戻る</a>
+    <div class="series-heading">
+      <h2 tabindex="-1"></h2>
+      <select aria-label="シリーズの並び順">
+        <option value="new">新しい順</option>
+        <option value="old">古い順</option>
+      </select>
+    </div>
+  </div>
   <p role="status">読み込み中…</p>
   <section aria-label="動画一覧"></section>
   <footer>時刻付きの投稿は日本時間、日付のみの投稿は米国太平洋時間です。「新着」は朝5時区切りで昨日と今日の投稿です。過去分の推定年月は前後の投稿、新着の推定日時は初回取得時刻に基づきます。</footer>

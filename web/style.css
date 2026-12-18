@@ -129,11 +129,23 @@ html {scrollbar-gutter:stable}
  #tabs {gap:6px}
 }
 
-.collection section {grid-column:1/-1}
-.collection section b {display:none}
-.series-toggle {display:flex;text-align:left;gap:8px;align-items:center;height:auto;min-height:36px;color:inherit}
-.series-toggle small {flex:none}
-.series-toggle:after {content:"";flex:none;width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 3px 0}
-.series-toggle[aria-expanded=true]:after {transform:rotate(225deg);margin-top:4px}
-.series-toggle[aria-expanded=true] {color:var(--accent)}
-.collection select {grid-column:2;grid-row:1;cursor:pointer;background:white;border:1px solid #dddfea;border-radius:10px;height:36px;padding:0 8px;font-size:13px}
+.series-link {display:flex;align-items:center;gap:8px;min-height:36px}
+.series-link:hover,.back {color:var(--accent)}
+.series-link small {flex:none}
+.series-link:after {content:"";width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.tools {scroll-margin-top:16px}
+#mini-tabs {position:relative;display:flex;gap:7px;flex-wrap:wrap;margin-bottom:20px}
+#mini-tabs a {flex:none;font-weight:bold;font-size:13px;border:1px solid #dedfeb;border-radius:18px;padding:8px 13px;background:white}
+#mini-tabs a:hover {border-color:var(--accent)}
+#mini-tabs [aria-current] {background:var(--accent);color:white;border-color:var(--accent)}
+.back {display:inline-block;font-size:13px;font-weight:bold;padding:6px 0}
+.series-heading,.series-heading h2 {display:flex;align-items:center;gap:10px}
+.series-heading {justify-content:space-between;margin:6px 0 20px}
+.series-heading h2 {margin:0;font-size:18px;overflow:visible;overflow-wrap:anywhere}
+.series-heading select {flex:none;cursor:pointer;background:white;border:1px solid #dddfea;border-radius:10px;height:36px;padding:0 8px;font-size:13px}
+.detail-grid .info b {display:none}
+@media(max-width:730px){
+ #mini-tabs {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:8px;margin-bottom:8px}
+ .series-heading h2 {font-size:15px}
+ .series-heading .badge {display:none}
+}
