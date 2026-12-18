@@ -32,7 +32,6 @@ section {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 22p
 strong {font-size:17px;padding:12px;text-align:center;overflow-wrap:anywhere}
 .art img {position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .25s}
 .card:has(.video:hover) .art img {transform:scale(1.045)}
-.art svg {position:absolute;bottom:10px;right:10px;background:#12152aba;padding:5px;box-sizing:content-box;border-radius:50%}
 .info {margin:14px 2px 0;overflow-wrap:anywhere}
 b {font-size:12px;color:var(--color)}
 b:before {content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin-right:7px}
@@ -60,7 +59,6 @@ footer {margin:44px 0;padding-top:20px;border-top:1px solid #dddfea;line-height:
  strong {font-size:12px}
  .info {margin:8px 0 0}
  .list .card {gap:10px}
- .list .art svg {display:none}
 }
 #filters {display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:26px}
 #filters button {display:flex;gap:9px;height:auto;min-height:52px;text-align:left;padding:6px 9px;border-radius:12px;border:1px solid #e1e3ef;background:white;font-size:13px;color:#393952;line-height:1.4;overflow-wrap:anywhere}
@@ -76,7 +74,10 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
 .controls button {background:white;border:1px solid #dddfea;border-radius:50%;font:24px/1 Arial;width:36px;height:36px}
 .controls button:disabled {opacity:.35;cursor:default}
 .row {grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:clamp(235px,23%,310px);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#d0cee4 transparent;padding-bottom:12px}
-.row .card {scroll-snap-align:start}
+.slot {scroll-snap-align:start;min-width:0}
+.slot:empty:before {content:"";display:block;aspect-ratio:16/9;background:#ebedf4;border-radius:14px}
+.slot:empty:after {content:"";display:block;height:82px}
+.row .card {height:100%}
 .row .video:focus-visible:after {outline-offset:-2px}
 .row .info {margin-top:8px}
 @media(prefers-reduced-motion:no-preference){.row {scroll-behavior:smooth}}
@@ -100,10 +101,6 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
 .video:focus-visible:after {outline:2px solid var(--accent)}
 .channel {position:relative;z-index:1}
 .channel:hover {text-decoration:underline;text-underline-offset:3px}
-.kind {position:absolute;z-index:1;left:9px;top:9px;padding:4px 7px;border-radius:6px;color:white;background:#161629cc;font:bold 11px Arial,sans-serif}
-@media(max-width:500px){
- .kind {left:5px;top:5px;font-size:10px;padding:3px 5px}
-}
 .recent {display:inline-block;vertical-align:2px;margin-right:6px;padding:4px 8px;border-radius:6px;background:#c82754;color:white;font:bold 11px Arial,sans-serif;letter-spacing:.06em}
 @media(max-width:500px){.recent {font-size:10px;padding:3px 5px}}
 [hidden] {display:none!important}
@@ -119,7 +116,6 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
 article>.game-title {grid-column:1/-1;padding-right:94px;grid-row:1}
 article:has(.game-title) .controls {grid-column:2;grid-row:1}
 .more {grid-column:1/-1;color:var(--accent)}
-.row:empty {height:clamp(220px,23vw,285px)}
 html {scrollbar-gutter:stable}
 .collection h3 {font-size:16px;margin:0;min-height:36px}
 .collection small {font-size:12px;font-weight:normal;color:#686d81;white-space:nowrap}
@@ -132,3 +128,12 @@ html {scrollbar-gutter:stable}
  #types button {padding:0 7px;font-size:12px}
  #tabs {gap:6px}
 }
+
+.collection section {grid-column:1/-1}
+.collection section b {display:none}
+.series-toggle {display:flex;text-align:left;gap:8px;align-items:center;height:auto;min-height:36px;color:inherit}
+.series-toggle small {flex:none}
+.series-toggle:after {content:"";flex:none;width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 3px 0}
+.series-toggle[aria-expanded=true]:after {transform:rotate(225deg);margin-top:4px}
+.series-toggle[aria-expanded=true] {color:var(--accent)}
+.collection select {grid-column:2;grid-row:1;cursor:pointer;background:white;border:1px solid #dddfea;border-radius:10px;height:36px;padding:0 8px;font-size:13px}

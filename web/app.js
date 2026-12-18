@@ -67,7 +67,6 @@ function card({channel, video}) {
   watch.href = 'https://www.youtube.com/watch?v=' + id;
   tile.style.setProperty('--color', color);
   tile.querySelector('strong').textContent = name;
-  tile.querySelector('.kind').textContent = kinds[video.type];
   const image = tile.querySelector('img');
   image.onerror = () => image.remove();
   image.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
@@ -137,13 +136,15 @@ const upcoming = new IntersectionObserver(entries => {
   }
 }, {rootMargin:'600px 0px'});
 
-function grid(items) {
-  results.replaceChildren();
+function grid(items, container = results) {
+  const pending = container.querySelector('.more');
+  if (pending) upcoming.unobserve(pending);
+  container.replaceChildren();
   let offset = 0;
   function appendBatch() {
     const batch = items.slice(offset, offset + 32);
     offset += batch.length;
-    results.append(...batch.map(card));
+    container.append(...batch.map(card));
     if (offset < items.length) {
       const more = document.createElement('button');
       more.className = 'more';
@@ -153,34 +154,60 @@ function grid(items) {
         more.remove();
         appendBatch();
       };
-      results.append(more);
+      container.append(more);
       upcoming.observe(more);
     }
   }
   appendBatch();
 }
 
+function seriesToggle(title, name, items, row, controls) {
+  const toggle = document.createElement('button');
+  toggle.className = 'series-toggle';
+  toggle.setAttribute('aria-expanded', 'false');
+  const count = document.createElement('small');
+  count.textContent = items.length + ' 本';
+  toggle.append(name, count);
+  title.append(toggle);
+
+  const panel = document.createElement('section');
+  panel.hidden = true;
+  panel.setAttribute('aria-label', name + 'の一覧');
+  const sort = document.createElement('select');
+  sort.hidden = true;
+  sort.setAttribute('aria-label', name + 'の並び順');
+  sort.add(new Option('新しい順', 'new'));
+  sort.add(new Option('古い順', 'old'));
+  sort.onchange = () => grid(sort.value === 'old' ? [...items].reverse() : items, panel);
+  toggle.onclick = () => {
+    const expand = panel.hidden;
+    toggle.setAttribute('aria-expanded', expand);
+    row.hidden = expand;
+    controls.hidden = expand || row.scrollWidth <= row.clientWidth + 1;
+    panel.hidden = sort.hidden = !expand;
+    sort.value = 'new';
+    grid(expand ? items : [], panel);
+  };
+  return [sort, panel];
+}
+
 function shelf(c, items, seriesName) {
   const group = document.createElement('article');
   const title = seriesName ? document.createElement('h3') : gameTitle(c);
   const label = seriesName ? c.name + '・' + seriesName : c.name;
-  if (seriesName) {
-    const count = document.createElement('small');
-    count.textContent = items.length + ' 本';
-    title.append(seriesName, count);
-  }
   const row = document.createElement('div');
   row.className = 'row';
   row.tabIndex = 0;
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', label + 'の動画、新着順');
-  let offset = 0;
-  row.loadBatch = () => {
-    const batch = items.slice(offset, offset + 8);
-    offset += batch.length;
-    row.append(...batch.map(card));
-    update();
-  };
+  // All scroll-snap targets exist from the start. Only visible slots need cards.
+  for (const item of items) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.loadBatch = () => slot.append(card(item));
+    row.append(slot);
+    upcoming.observe(slot);
+  }
   const controls = document.createElement('div');
   controls.className = 'controls';
   for (const direction of [-1, 1]) {
@@ -191,20 +218,16 @@ function shelf(c, items, seriesName) {
     controls.append(button);
   }
   const update = () => {
-    if (!offset) return;
-    if (offset < items.length && row.scrollWidth - row.scrollLeft < row.clientWidth * 1.5) {
-      row.loadBatch();
-      return;
-    }
+    if (row.hidden) return;
     controls.hidden = row.scrollWidth <= row.clientWidth + 1;
     controls.firstChild.disabled = row.scrollLeft < 1;
     controls.lastChild.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
   };
   row.onscroll = update;
   controls.hidden = true;
-  upcoming.observe(row);
   observer.observe(row);
   group.append(title, controls, row);
+  if (seriesName) group.append(...seriesToggle(title, seriesName, items, row, controls));
   return group;
 }
 
