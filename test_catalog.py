@@ -1,5 +1,5 @@
 import unittest
-from catalog import complete_catalog
+from catalog import classify_channel, complete_catalog
 
 
 class CatalogTests(unittest.TestCase):
@@ -36,3 +36,37 @@ class CatalogTests(unittest.TestCase):
         self.tables["characters"]["lists"].append(["custom", "A"])
         with self.assertRaises(ValueError):
             complete_catalog(self.feed, self.catalog)
+
+
+class RuleTests(unittest.TestCase):
+    def setUp(self):
+        self.channel = {"handle": "@Genshin_JP", "videos": []}
+        self.tables = complete_catalog([self.channel], {})["@Genshin_JP"]
+        self.channel["tables"] = self.tables
+
+    def classify(self, title, kind="video"):
+        video = {"id": "test", "type": kind, "title": title, "characters": [], "series": None}
+        self.channel["videos"] = [video]
+        classify_channel(self.channel)
+        return video
+
+    def test_edit_aliases_preserves_priority_and_special_rules(self):
+        t = self.tables["video"]
+        t["lists"].reverse()
+        t["conditions"] = {"キャラクタートレーラー": {"terms": ["ＡＢＣ", ".*"]}}
+        self.assertEqual(self.classify("abc エピソード")["series"], "キャラクタートレーラー")
+        self.assertEqual(self.classify("キャラクター実戦紹介")["series"], "その他")
+        self.assertEqual(self.classify("Ver.5.0PV")["series"], "バージョンPV")
+        t["conditions"]["バージョンPV"] = {"terms": ["新PV"], "builtin": False}
+        self.assertEqual(self.classify("Ver.5.0PV")["series"], "その他")
+        self.assertEqual(self.classify("新PV")["series"], "バージョンPV")
+        self.assertIsNone(self.classify("新PV", "live")["series"])
+
+    def test_custom_character_and_existing_boundaries(self):
+        t = self.tables["characters"]
+        t["lists"].append(["custom", "新キャラ"])
+        t["conditions"] = {"custom": {"terms": ["新キャラ", "別名"]}, "リネ": {"terms": []}}
+        self.assertEqual(self.classify("リネットとリネ、別名と新キャラ", "short")["characters"],
+                         ["リネット", "custom"])
+        self.assertEqual(self.classify("空の巡回者")["characters"], [])
+        self.assertEqual(self.classify("新キャラエピソード", "live")["characters"], ["custom"])

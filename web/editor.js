@@ -1,7 +1,41 @@
+// Live preview of catalog.py. Only built-in expressions are executable.
+// User input is literal text, including regex punctuation.
+function compileRules(defaults, table, characters) {
+  const changes = table.conditions || {};
+  const ids = new Set([...Object.keys(defaults), ...Object.keys(changes)]);
+  const rules = Array.from(ids, id => {
+    const base = defaults[id];
+    const edit = changes[id] || base;
+    const pattern = base?.pattern && edit.builtin !== false ? new RegExp(base.pattern, 'iu') : null;
+    return {id, terms:edit.terms.map(normalize).filter(Boolean), pattern};
+  });
+  if (!characters) return video => {
+    const title = normalize(video.title);
+    const match = rules.find(r => r.pattern?.test(title) || r.terms.some(t => title.includes(t)));
+    return [match?.id || 'その他'];
+  };
+  const aliases = new Map();
+  for (const rule of rules) for (const name of rule.terms) aliases.set(name, rule.id);
+  const names = [...aliases.keys()].sort((a,b) => b.length - a.length);
+  const parts = names.map(name => {
+    let pattern = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (/^[ァ-ヺー]+$/.test(name)) {
+      pattern = '(?<![ァ-ヺー])' + pattern + '(?=[^ァ-ヺー]|$|エピソード|キャラクター|キャラアニメ|エキシビション|ショートアニメ)';
+    }
+    if (Array.from(name).length === 1) pattern = '(?<![一-龥])' + pattern + '(?=[^一-龥]|$|生誕祭|役)';
+    if (name === '空') pattern += '(?=$|[\\s」)・&、]|役|と蛍|生誕祭)';
+    if (name === '照') pattern += '(?!ら|る|れ)';
+    return pattern;
+  });
+  const matcher = new RegExp(parts.join('|') || '(?!)', 'gu');
+  return video => video.fixedCharacters ? video.original.characters :
+    [...new Set((normalize(video.title).match(matcher) || []).map(name => aliases.get(name)))];
+}
+
 // Only the explicit save action sends data. Keep drafts and credentials off disk.
 function openEditor(initial, characters, initialName) {
   const editor = $('#editor'), auth = $('#auth');
-  const game = $('#edit-game'), list = $('#edit-list'), rank = $('#rank');
+  const game = $('#edit-game'), list = $('#edit-list');
   const entries = $('#entries'), find = $('#find'), scope = $('#scope');
   const key = characters ? 'characters' : activeType;
   const original = Object.fromEntries(feed.map(c => [c.handle, c.tables]));
@@ -20,39 +54,37 @@ function openEditor(initial, characters, initialName) {
   $('#guide').textContent = characters
     ? 'チェックで複数のキャラに登録できます。名前と削除は全種別に反映されます。'
     : 'チェックで選択中のシリーズへ移動し、外すと「その他」に戻ります。';
-  $('#position').hidden = characters;
+  $('#rules-pane').hidden = $('#create').hidden = true;
+  $('#video-pane').hidden = false;
+  $('#assign-tab').setAttribute('aria-pressed', true);
+  $('#rules-tab').setAttribute('aria-pressed', false);
+  $('#rules-list').replaceChildren();
   game.replaceChildren(...feed.map(c => new Option(c.name, c.handle)));
   game.value = initial.handle;
 
   function selectGame(id) {
     table = draft[game.value][key];
-    videos = feed.find(c => c.handle === game.value).videos.filter(v => v.type === activeType);
+    const channel = feed.find(c => c.handle === game.value);
+    definitions = channel.rules?.[key] || {};
+    videos = channel.videos.filter(v => v.type === activeType);
     find.value = '';
     scope.value = 'all';
     refresh(id);
   }
 
   function record() {
+    lastField = null;
     history.push({handle:game.value, id:list.value, before:structuredClone(table)});
   }
 
   function refresh(id = list.value, keepPosition = false) {
-    visible = table.lists.filter(([,name]) => name);
-    const counts = new Map();
-    for (const v of videos) {
-      for (const k of assignments(table, v, characters)) counts.set(k, (counts.get(k) || 0) + 1);
-    }
+    visible = table.lists.filter(([,name]) => name !== null);
+    recount();
+    validate();
     list.replaceChildren(...visible.map(([k,name]) => new Option(name + '（' + (counts.get(k) || 0) + ' 本）', k)));
     if (visible.some(([k]) => k === id)) list.value = id;
-    const index = list.selectedIndex;
-    rank.replaceChildren(...visible.map((_, i) => new Option((i+1) + ' 番目', i)));
-    rank.selectedIndex = index;
-    $('#up').disabled = index <= 0;
-    $('#down').disabled = index >= visible.length - 1;
-    $('#rename').disabled = $('#remove').disabled = !list.value || list.value === 'その他';
-    $('#undo').disabled = $('#publish').disabled = !dirty();
-    $('#changes').textContent = dirty() ? '未保存 ' + history.length + ' 件' : '変更なし';
-    drawVideos(keepPosition);
+    if (inRules()) drawRules(keepPosition);
+    else drawVideos(keepPosition);
   }
 
   function drawVideos(keepPosition = false) {
@@ -63,7 +95,7 @@ function openEditor(initial, characters, initialName) {
     const results = [];
     for (const v of videos) {
       if (query && !normalize(v.title + ' ' + v.id).includes(query)) continue;
-      const ids = assignments(table, v, characters);
+      const ids = effective(v);
       const member = ids.includes(list.value);
       const manual = Object.hasOwn(table.overrides, v.id);
       if (scope.value === 'in' && !member || scope.value === 'manual' && !manual ||
@@ -142,48 +174,220 @@ function openEditor(initial, characters, initialName) {
     const {handle, id, before} = history.pop();
     draft[handle][key] = before;
     game.value = handle;
+    const scroll = panel.scrollTop;
     selectGame(id);
+    panel.scrollTop = scroll;
+    if (game.disabled) switchPane(true);
   };
 
-  function changeName(create) {
-    const current = visible[list.selectedIndex];
-    const name = prompt(create ? '新しいリスト名' : 'リスト名を変更', create ? '' : current[1])?.trim();
-    if (!name || !create && name === current[1]) return;
-    if (name.length > 80 || ['未分類','その他'].includes(name) ||
-        visible.some(([, n]) => normalize(n) === normalize(name))) {
-      alert('予約名・重複を避け、80文字以内で入力してください。');
-      return;
+  const panel = $('#rules-list');
+  const inRules = () => !$('#rules-pane').hidden;
+  let definitions, match, counts, lastField;
+  function effective(video) {
+    return assignments(table, video, characters, match?.(video));
+  }
+
+  function recount() {
+    match = definitions && table.conditions ? compileRules(definitions, table, characters) : null;
+    counts = new Map();
+    for (const v of videos) {
+      for (const k of effective(v)) counts.set(k, (counts.get(k) || 0) + 1);
     }
-    record();
-    const row = create ? [crypto.randomUUID(), name] : current;
-    if (create) table.lists.push(row);
-    else row[1] = name;
-    refresh(row[0]);
+    for (const row of panel.children) row.querySelector('small').textContent = (counts.get(row.dataset.key) || 0) + ' 本';
   }
-  $('#create').onclick = () => changeName(true);
-  $('#rename').onclick = () => changeName(false);
-  $('#remove').onclick = () => {
-    const row = visible[list.selectedIndex];
-    const message = characters ? '全種別からこのキャラの登録を外します。' : '登録動画は「その他」に移動します。';
-    if (!confirm('「' + row[1] + '」を削除しますか？ ' + message)) return;
-    record();
-    row[1] = null;
-    refresh();
-  };
 
-  function move(target) {
-    const item = visible[list.selectedIndex];
-    const dest = visible[target];
-    if (item === dest) return;
-    record();
-    const index = table.lists.indexOf(dest);
-    table.lists.splice(table.lists.indexOf(item), 1);
-    table.lists.splice(index, 0, item);
-    refresh();
+  function validate() {
+    const names = new Set();
+    let issue = '';
+    for (const [id, value] of visible) {
+      const name = normalize(value);
+      if (!name || names.has(name) || name === '未分類' || (name === 'その他' && id !== 'その他')) {
+        issue = '空欄・重複・予約名を避けて名前を入力してください。';
+        break;
+      }
+      names.add(name);
+    }
+    $('#rule-error').textContent = issue;
+    $('#assign-tab').disabled = game.disabled = !!issue;
+    $('#undo').disabled = !dirty();
+    $('#publish').disabled = !dirty() || !!issue;
+    $('#changes').textContent = dirty() ? '未保存 ' + history.length + ' 件' : '変更なし';
   }
-  $('#up').onclick = () => move(list.selectedIndex - 1);
-  $('#down').onclick = () => move(list.selectedIndex + 1);
-  rank.onchange = () => move(rank.selectedIndex);
+
+  function switchPane(rules) {
+    $('#assign-tab').setAttribute('aria-pressed', !rules);
+    $('#rules-tab').setAttribute('aria-pressed', rules);
+    $('#rules-pane').hidden = $('#create').hidden = !rules;
+    $('#video-pane').hidden = rules;
+    refresh(list.value, true);
+  }
+  $('#assign-tab').onclick = () => switchPane(false);
+  $('#rules-tab').onclick = () => switchPane(true);
+  $('#rules-guide').textContent = '名前と条件を直接編集できます。条件はカンマ区切りで、どれかに一致すると登録します。空欄は手動のみ。' +
+    (characters ? '全種別に適用し、件数は選択中の種別のみです。' : '左の取っ手で表示順を変更できます。判定順は変わりません。');
+
+  function bindMove(grip, row, index) {
+    function move(target) {
+      if (target === index || !visible[target]) return;
+      record();
+      const dest = table.lists.indexOf(visible[target]);
+      const item = visible[index];
+      table.lists.splice(table.lists.indexOf(item), 1);
+      table.lists.splice(dest, 0, item);
+      refresh(list.value, true);
+      panel.children[target].querySelector('.grip').focus({preventScroll:true});
+    }
+    grip.onkeydown = e => {
+      if (!['ArrowDown','ArrowUp'].includes(e.key)) return;
+      e.preventDefault();
+      move(index + (e.key === 'ArrowDown' ? 1 : -1));
+    };
+    grip.onpointerdown = e => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      grip.setPointerCapture(e.pointerId);
+      row.classList.add('dragging');
+      let target = index, y = e.clientY, frame;
+      const bounds = panel.getBoundingClientRect();
+      function track() {
+        const step = y < bounds.top + 30 ? -9 : y > bounds.bottom - 30 ? 9 : 0;
+        if (step) panel.scrollTop += step;
+        const over = document.elementFromPoint(bounds.left + 8,
+          Math.max(bounds.top + 2, Math.min(bounds.bottom - 2, y)))?.closest('.rule-row');
+        if (over && over !== panel.children[target]) {
+          panel.children[target].classList.remove('drop-above','drop-below');
+          target = Array.from(panel.children).indexOf(over);
+          if (target !== index) over.classList.add(target < index ? 'drop-above' : 'drop-below');
+        }
+        if (step) frame = requestAnimationFrame(track);
+      }
+      grip.onpointermove = event => {
+        y = event.clientY;
+        cancelAnimationFrame(frame);
+        track();
+      };
+      grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = event => {
+        cancelAnimationFrame(frame);
+        row.classList.remove('dragging');
+        panel.children[target].classList.remove('drop-above','drop-below');
+        grip.onpointermove = grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = null;
+        if (event.type === 'pointerup') move(target);
+      };
+    };
+  }
+
+  function drawRules(keepPosition) {
+    const top = keepPosition ? panel.scrollTop : 0;
+    panel.replaceChildren();
+    visible.forEach(([id, name], index) => {
+      const row = document.createElement('div');
+      row.className = 'rule-row';
+      row.dataset.key = id;
+      if (!characters) {
+        const grip = document.createElement('button');
+        grip.className = 'grip';
+        grip.textContent = '⠿';
+        grip.title = 'ドラッグまたは上下キーで移動';
+        grip.setAttribute('aria-label', name + 'の表示順を変更');
+        bindMove(grip, row, index);
+        row.append(grip);
+      }
+      const fields = document.createElement('div');
+      fields.className = 'rule-fields';
+      const title = document.createElement('input');
+      title.setAttribute('aria-label', '分類名');
+      title.className = 'rule-name';
+      title.maxLength = 80;
+      title.value = name;
+      title.disabled = id === 'その他';
+      const count = document.createElement('small');
+      count.textContent = (counts.get(id) || 0) + ' 本';
+      fields.append(title, count);
+      row.append(fields);
+      panel.append(row);
+      if (id === 'その他') {
+        fields.append('どの条件にも一致しない動画');
+        return;
+      }
+      const base = definitions[id] || {terms:[]};
+      const config = table.conditions?.[id] || base;
+      const terms = document.createElement('input');
+      terms.className = 'rule-terms';
+      terms.setAttribute('aria-label', '振り分け条件');
+      terms.placeholder = base.pattern ? '追加の条件（カンマ区切り）' : '条件をカンマ区切りで入力';
+      terms.value = config.terms.join(', ');
+      fields.append(terms);
+      const builtin = document.createElement('input');
+      if (base.pattern) {
+        builtin.type = 'checkbox';
+        builtin.checked = config.builtin !== false;
+        const label = document.createElement('label');
+        label.title = base.pattern;
+        label.append(builtin, '標準条件も使用（' + id + 'の表記ゆれ）');
+        fields.append(label);
+      }
+      function edit(field) {
+        if (lastField !== field) record();
+        lastField = field;
+      }
+      title.oninput = () => {
+        edit(title);
+        visible[index][1] = title.value.trim();
+        validate();
+      };
+      title.onblur = terms.onblur = () => { lastField = null; };
+      function changeTerms() {
+        edit(terms);
+        const values = terms.value.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+        const rule = {terms:[...new Set(values)]};
+        if (base.pattern) rule.builtin = builtin.checked;
+        table.conditions ??= {};
+        table.conditions[id] = rule;
+        recount();
+        validate();
+      }
+      terms.oninput = changeTerms;
+      builtin.onchange = () => { changeTerms(); lastField = null; };
+      const remove = document.createElement('button');
+      remove.className = 'delete-rule';
+      remove.textContent = '削除';
+      remove.onclick = () => {
+        const message = characters ? '全種別からこのキャラの登録を外します。' : '登録動画は「その他」に移動します。';
+        if (!confirm('「' + visible[index][1] + '」を削除しますか？ ' + message)) return;
+        record();
+        visible[index][1] = null;
+        refresh(list.value, true);
+      };
+      row.append(remove);
+    });
+    panel.scrollTop = top;
+  }
+
+  $('#create').onclick = () => {
+    record();
+    const id = crypto.randomUUID();
+    table.lists.push([id, '']);
+    table.conditions ??= {};
+    table.conditions[id] = {terms:[]};
+    refresh(id, true);
+    const row = panel.lastElementChild;
+    const name = row.querySelector('.rule-name');
+    const terms = row.querySelector('.rule-terms');
+    if (characters) {
+      const onName = name.oninput;
+      name.oninput = () => {
+        onName();
+        if (!terms.dataset.custom) {
+          terms.value = name.value;
+          table.conditions[id].terms = name.value.trim() ? [name.value.trim()] : [];
+          recount();
+        }
+      };
+      terms.addEventListener('input', () => { terms.dataset.custom = 'true'; });
+    }
+    name.placeholder = characters ? '新しいキャラ名' : '新しいシリーズ名';
+    name.focus();
+    row.scrollIntoView({block:'nearest'});
+  };
 
   $('#publish').onclick = () => {
     $('#save-status').textContent = '';
@@ -212,6 +416,10 @@ function openEditor(initial, characters, initialName) {
       $('#commit').disabled = $('#cancel').disabled = false;
     }
     for (const c of feed) {
+      if (JSON.stringify(c.tables[key].conditions) !== JSON.stringify(draft[c.handle][key].conditions)) {
+        c.editedKinds ??= new Set();
+        c.editedKinds.add(key);
+      }
       c.tables = draft[c.handle];
       c.catalogSha = sha;
     }

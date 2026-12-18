@@ -56,17 +56,22 @@
 </template>
 <dialog id="editor" aria-labelledby="editor-title">
   <div class="edit-line"><h3 id="editor-title"></h3><button id="dismiss">閉じる</button></div>
+  <div id="edit-switch" class="edit-line">
+    <button id="assign-tab" aria-pressed="true">動画の振り分け</button>
+    <button id="rules-tab" aria-pressed="false">分類の編集</button>
+  </div>
   <div class="edit-line">
     <select id="edit-game" aria-label="ゲーム"></select>
-    <button id="create">＋ 新規作成</button>
+    <button id="create" hidden>＋ 新規追加</button>
   </div>
+  <div id="rules-pane" hidden>
+    <div id="rules-guide"></div>
+    <div id="rules-list"></div>
+    <output id="rule-error" aria-live="polite"></output>
+  </div>
+  <div id="video-pane">
   <div class="edit-line">
     <select id="edit-list" aria-label="リスト"></select>
-    <button id="rename">名前変更</button><button id="remove">削除</button>
-  </div>
-  <div class="edit-line" id="position">
-    <span>表示順</span><button id="up">↑ 上へ</button><button id="down">↓ 下へ</button>
-    <select id="rank" aria-label="表示位置"></select>
   </div>
   <div id="guide"></div>
   <div class="edit-line">
@@ -77,6 +82,7 @@
     </select>
   </div>
   <div id="entries"></div>
+  </div>
   <div class="edit-line">
     <output id="changes"></output>
     <button id="undo">元に戻す</button>

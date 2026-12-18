@@ -207,8 +207,8 @@ function characterNames(video) {
 
 // The source key stays stable when a display name changes. A null name
 // suppresses an automatic list even when the next archive adds matching videos.
-function assignments(table, video, characters) {
-  const automatic = characters ? video.original.characters : [video.original.series];
+function assignments(table, video, characters, preview) {
+  const automatic = preview ?? (characters ? video.original.characters : [video.original.series]);
   const ids = Object.hasOwn(table.overrides, video.id) ? table.overrides[video.id] : automatic;
   const active = ids.filter(id => table.lists.some(([key, name]) => key === id && name));
   return active.length || characters ? active : ['その他'];
@@ -218,8 +218,13 @@ function applyCatalog() {
   for (const channel of feed) {
     if (!channel.tables) continue;
     const maps = Object.fromEntries(Object.entries(channel.tables).map(([key, t]) => [key, new Map(t.lists)]));
+    // A locally saved edit may be newer than the static short/live files.
+    const updates = new Map([...(channel.editedKinds || [])].map(kind =>
+      [kind, compileRules(channel.rules[kind], channel.tables[kind], kind === 'characters')]));
     for (const v of channel.videos) {
       v.original ??= {series:v.series, characters:v.characters || []};
+      if (updates.has('characters') && !v.fixedCharacters) v.original.characters = updates.get('characters')(v);
+      if (updates.has(v.type)) v.original.series = updates.get(v.type)(v)[0];
       v.characters = assignments(channel.tables.characters, v, true).map(id => maps.characters.get(id));
       if (maps[v.type]) v.series = maps[v.type].get(assignments(channel.tables[v.type], v, false)[0]);
     }
@@ -410,7 +415,7 @@ function render() {
   mark('#filters', feed.indexOf(game) + 1);
   mark('#views', Number(listView));
   $('#views').hidden = grouped;
-  $('#edit').hidden = !(series || byCharacter) || !loaded.has(activeType) || !feed[0]?.tables;
+  $('#edit').hidden = !(series || byCharacter) || !loaded.has(activeType) || !feed[0]?.rules;
   $('#edit').onclick = () => openEditor(game || feed[0], byCharacter, detail?.name);
   results.className = detail ? 'detail-grid' : series || byCharacter ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();

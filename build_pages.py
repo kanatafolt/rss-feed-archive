@@ -8,9 +8,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from catalog import complete_catalog
+from catalog import classify_channel, complete_catalog
 from series import category
-from characters import characters
+from characters import OVERRIDES, characters
 
 NAMES = {
     "@Genshin_JP": "原神",
@@ -155,6 +155,10 @@ if __name__ == "__main__":
     for channel in feed:
         channel["tables"] = catalog[channel["handle"]]
         channel["catalogSha"] = sha
+        classify_channel(channel)
+        for v in channel["videos"]:
+            if v["id"] in OVERRIDES:
+                v["fixedCharacters"] = True
     shutil.copytree("web", "_site", dirs_exist_ok=True)
     version_assets(Path("_site"))
     # Fetch other formats only when the visitor switches to them.

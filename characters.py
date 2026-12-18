@@ -21,6 +21,10 @@ def matcher(handle):
         name, *variants = entry.split("|")
         for alias in [name, *variants]:
             aliases[normalize(alias)] = name
+    return alias_pattern(aliases), aliases
+
+
+def alias_pattern(aliases):
     patterns = []
     for name in sorted(aliases, key=len, reverse=True):
         pattern = re.escape(name)
@@ -34,7 +38,7 @@ def matcher(handle):
         if name == "照":
             pattern += r"(?!ら|る|れ)"
         patterns.append(pattern)
-    return re.compile("|".join(patterns) or "(?!)"), aliases
+    return re.compile("|".join(patterns) or "(?!)")
 
 
 def characters(handle, video_id, title):
