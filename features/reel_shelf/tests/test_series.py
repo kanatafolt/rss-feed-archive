@@ -1,6 +1,6 @@
 import unittest
 
-from series import category
+from ..src.series import category
 
 
 class SeriesTest(unittest.TestCase):

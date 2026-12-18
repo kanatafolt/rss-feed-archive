@@ -1,9 +1,10 @@
 import json
 import unittest
 from datetime import datetime
-from pathlib import Path
+from ..src.channels import channel_rows
+from ..src.paths import DATA
 
-from build_pages import history_order, videos
+from ..build import history_order, videos
 
 
 class HistoryTest(unittest.TestCase):
@@ -21,11 +22,15 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(records[2], {})
 
     def test_all_channels(self):
-        for handle in Path("channels.csv").read_text().splitlines()[1:]:
-            channel = Path("archive", handle + ".txt").read_text().strip()
+        for handle, _ in channel_rows():
+            cache = DATA / "archive" / (handle + ".txt")
+            if not cache.exists():
+                self.assertEqual(videos(handle), [])
+                continue
+            channel = cache.read_text().strip()
             ids = set()
             for root in ("archive", "history"):
-                path = Path(root, channel + ".jsonl")
+                path = DATA / root / (channel + ".jsonl")
                 if path.exists():
                     ids.update(json.loads(line)["video_id"] for line in path.read_text().splitlines())
             records = videos(handle)

@@ -1,4 +1,3 @@
-import csv
 import json
 import os
 import re
@@ -8,9 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from urllib.parse import quote
-from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError
+
+from .channels import channel_rows
+from .paths import DATA
 
 
 NS = {"media": "http://search.yahoo.com/mrss/",
@@ -18,17 +19,8 @@ NS = {"media": "http://search.yahoo.com/mrss/",
 
 
 def channels():
-    with open("channels.csv", encoding="utf-8-sig", newline="") as f:
-        rows = csv.DictReader(f)
-        if rows.fieldnames != ["handle"]:
-            raise ValueError("Expected one column: handle")
-        seen = set()
-        for row in rows:
-            handle = row["handle"].strip()
-            if None in row or not re.fullmatch(r"@[\w.-]+", handle) or handle.casefold() in seen:
-                raise ValueError(f"Invalid or duplicate handle at line {rows.line_num}")
-            seen.add(handle.casefold())
-            yield handle
+    for handle, _ in channel_rows():
+        yield handle
 
 
 class ChannelPage(HTMLParser):
@@ -253,7 +245,7 @@ def main():
     failed = False
     for handle in list(channels()):
         try:
-            count = collect(handle, Path("archive"))
+            count = collect(handle, DATA / "archive")
             print(f"{handle}: {count} added")
         except Exception as error:
             print(f"{handle}: {error}", file=sys.stderr)

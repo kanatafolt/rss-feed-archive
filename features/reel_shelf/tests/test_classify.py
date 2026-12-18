@@ -4,11 +4,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from classify import classify
+from ..src.classify import classify
 
 
 class ClassificationTest(unittest.TestCase):
-    @patch("classify.tab_ids")
+    @patch("features.reel_shelf.src.classify.tab_ids")
     def test_backfill_retry_and_cache(self, tabs):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "UCtest.jsonl"
@@ -25,7 +25,7 @@ class ClassificationTest(unittest.TestCase):
             self.assertEqual([r["video_type"] for r in rows], ["short", "video", "live", "video"])
 
     def test_player_metadata_requires_matching_id(self):
-        from classify import player_is_live
+        from ..src.classify import player_is_live
         page = '{"videoDetails":{"videoId":"abc","isLiveContent":true}}'
         self.assertTrue(player_is_live(page, "abc"))
         self.assertFalse(player_is_live(page, "other"))

@@ -2,11 +2,10 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
-from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-SITE = Path("_site")
+from .paths import DATA
 
 
 class ChannelPage(HTMLParser):
@@ -24,10 +23,10 @@ def download(url, limit):
         return response.read(limit)
 
 
-def icon(channel):
+def icon(channel, site):
     handle = channel["handle"]
     try:
-        key = Path("archive", handle + ".txt").read_text().strip()
+        key = (DATA / "archive" / (handle + ".txt")).read_text().strip()
         page = ChannelPage()
         page.feed(download("https://www.youtube.com/channel/" + key, 4000000).decode("utf8", "ignore"))
         url = urlsplit(page.image or "")
@@ -39,7 +38,7 @@ def icon(channel):
         for signature, ext in [(b"\xff\xd8\xff", "jpg"), (b"\x89PNG", "png"), (b"RIFF", "webp")]:
             if data.startswith(signature):
                 name = f"{key}.{ext}"
-                (SITE / name).write_bytes(data)
+                (site / name).write_bytes(data)
                 channel["icon"] = name
                 return
         raise ValueError("unknown image format")
@@ -47,10 +46,10 @@ def icon(channel):
         print(handle, error)
 
 
-if __name__ == "__main__":
-    path = SITE / "feed.json"
+def add_icons(site):
+    path = site / "feed.json"
     feed = json.loads(path.read_text())
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(icon, feed))
+        list(pool.map(lambda channel: icon(channel, site), feed))
     print("Channel icons:", sum("icon" in c for c in feed), "/", len(feed))
     path.write_text(json.dumps(feed, ensure_ascii=False))

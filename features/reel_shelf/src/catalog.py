@@ -1,8 +1,8 @@
 """Populate missing automatic lists without changing saved order or tombstones."""
 import re
 
-from characters import OVERRIDES, ROSTER, alias_pattern, normalize
-from series import SHORTS, VIDEOS
+from .characters import OVERRIDES, ROSTER, alias_pattern, normalize
+from .series import SHORTS, VIDEOS
 
 
 def complete_catalog(feed, catalog):

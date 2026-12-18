@@ -2,7 +2,7 @@ from io import BytesIO
 from unittest import TestCase
 from unittest.mock import patch
 
-from published import NS, feed_dates, resolve_estimates
+from ..src.published import NS, feed_dates, resolve_estimates
 
 
 class PublicationTest(TestCase):
@@ -16,7 +16,7 @@ class PublicationTest(TestCase):
         <published>2026-12-14</published></entry></feed>"""
         self.assertEqual(feed_dates(BytesIO(xml.encode()), "UC1"), {"a": "2026-12-13T20:00:00+00:00"})
 
-    @patch("published.playlist_dates")
+    @patch("features.reel_shelf.src.published.playlist_dates")
     def test_supplement_and_preserve(self, fetch):
         rows = [dict(video_id="a", published="known"),
                 dict(video_id="b", published="estimate", published_estimated=True)]

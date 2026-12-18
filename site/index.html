@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ゲーム情報</title>
+  <script>
+    // Forward old Reel Shelf bookmarks, including encoded detail names.
+    function forwardBookmark() {
+      if (/^#(games|series|characters|latest)(\?|$)/.test(location.hash)) {
+        location.replace('./reel-shelf/' + location.search + location.hash);
+      }
+    }
+    window.addEventListener('hashchange', forwardBookmark);
+    forwardBookmark();
+  </script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1><img src="favicon.svg" width="34" height="34" alt="">ゲーム情報</h1>
+    <article>
+      <a class="feature" href="./reel-shelf/">
+        <img src="./reel-shelf/favicon.svg" alt="" width="74" height="74">
+        <div><h2>Reel Shelf</h2><p>ゲーム公式チャンネルの最新動画をチェック</p></div>
+        <span aria-hidden="true">→</span>
+      </a>
+      <nav aria-label="Reel Shelf の一覧">
+        <a href="./reel-shelf/#games">ゲーム別</a>
+        <a href="./reel-shelf/#series">シリーズ別</a>
+        <a href="./reel-shelf/#characters">キャラ別</a>
+      </nav>
+    </article>
+  </main>
+</body>
+</html>

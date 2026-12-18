@@ -1,32 +1,17 @@
-"""Build the public feed from local archive files without network access."""
-import csv
+"""Build Reel Shelf from the archive, optionally fetching public channel icons."""
 import hashlib
 import json
 import re
 import shutil
 from datetime import datetime, timedelta
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from catalog import classify_channel, complete_catalog
-from series import category
-from characters import OVERRIDES, characters
-
-NAMES = {
-    "@Genshin_JP": "原神",
-    "@Houkaistarrail_jp": "崩壊：スターレイル",
-    "@ZZZ_JP": "ゼンレスゾーンゼロ",
-    "@arknightsendfieldJP": "アークナイツ：エンドフィールド",
-    "@NevernesstoEvernessJP": "NTE",
-    "@AzurPromilia_JP": "アズールプロミリア",
-    "@SilverPalace_JA": "白銀の城",
-    "@Asora_JP": "アストラエ・オラティオ",
-    "@Fareidolia_JP": "ファレイドリア",
-    "@PetitPlanet_JP": "プチプラネット",
-    "@HoukaiNA": "崩壊：ネクサスアニマ",
-    "@Ananta_JPN": "無限大ANANTA",
-    "@ChaosZeroNightmare_JP": "カオスゼロナイトメア",
-}
+from shared.games import GAMES
+from .src.catalog import classify_channel, complete_catalog
+from .src.channels import channel_rows
+from .src.characters import OVERRIDES, characters
+from .src.paths import DATA, WEB
+from .src.series import category
 
 
 def history_order(rows):
@@ -94,7 +79,7 @@ def period_labels(rows):
 def videos(handle):
     if not re.fullmatch(r"@[\w.-]+", handle):
         raise ValueError(handle)
-    root = Path("archive")
+    root = DATA / "archive"
     try:
         channel = (root / f"{handle}.txt").read_text().strip()
         if not re.fullmatch(r"UC[\w-]{22}", channel):
@@ -104,7 +89,7 @@ def videos(handle):
         return []
     current = [json.loads(line) for line in lines]
     ids = {v["video_id"] for v in current}
-    path = Path("history") / f"{channel}.jsonl"
+    path = DATA / "history" / f"{channel}.jsonl"
     past = []
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -145,11 +130,10 @@ def version_assets(site):
     index.write_text(html, encoding="utf-8")
 
 
-if __name__ == "__main__":
-    with open("channels.csv", encoding="utf-8-sig") as source:
-        handles = [row["handle"].strip() for row in csv.DictReader(source)]
-    feed = [dict(handle=h, name=NAMES.get(h, h), videos=videos(h)) for h in handles]
-    raw = Path("catalog.json").read_bytes()
+def build(site, *, online=False):
+    feed = [dict(handle=h, name=GAMES.get(game, h), videos=videos(h))
+            for h, game in channel_rows()]
+    raw = (DATA / "catalog.json").read_bytes()
     sha = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
     catalog = complete_catalog(feed, json.loads(raw))
     for channel in feed:
@@ -159,12 +143,16 @@ if __name__ == "__main__":
         for v in channel["videos"]:
             if v["id"] in OVERRIDES:
                 v["fixedCharacters"] = True
-    shutil.copytree("web", "_site", dirs_exist_ok=True)
-    version_assets(Path("_site"))
+    shutil.copytree(WEB, site, dirs_exist_ok=True)
+    version_assets(site)
     # Fetch other formats only when the visitor switches to them.
     for kind in ("short", "live"):
         groups = {c["handle"]: [v for v in c["videos"] if v["type"] == kind] for c in feed}
-        Path(f"_site/{kind}.json").write_text(json.dumps(groups, ensure_ascii=False, separators=(",", ":")))
+        (site / f"{kind}.json").write_text(json.dumps(groups, ensure_ascii=False, separators=(",", ":")))
     for channel in feed:
         channel["videos"] = [v for v in channel["videos"] if v["type"] not in ("short", "live")]
-    Path("_site/feed.json").write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")))
+    (site / "feed.json").write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")))
+
+    if online:
+        from .src.channel_icons import add_icons
+        add_icons(site)

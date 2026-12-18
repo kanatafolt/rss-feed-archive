@@ -2,7 +2,15 @@ name: Archive YouTube videos
 on:
   push:
     branches: [main]
-    paths: [channels.csv, archive.py, classify.py, published.py, discover.py, .github/workflows/youtube.yml]
+    paths:
+      - .github/workflows/youtube.yml
+      - features/reel_shelf/data/channels.csv
+      - features/reel_shelf/src/channels.py
+      - features/reel_shelf/src/archive.py
+      - features/reel_shelf/src/classify.py
+      - features/reel_shelf/src/published.py
+      - features/reel_shelf/src/discover.py
+      - features/reel_shelf/src/paths.py
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -32,16 +40,17 @@ jobs:
       - id: collect
         env:
           REFRESH_PREVIEWS: ${{ inputs.refresh_previews || contains(github.event.head_commit.message, '[refresh previews]') }}
-        run: python archive.py
+        run: python -m features.reel_shelf.src.archive
       - name: Classify videos and resolve estimated publication times
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
         timeout-minutes: 8
-        run: python classify.py
+        run: python -m features.reel_shelf.src.classify
       - name: Register new characters from solo PVs
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
-        run: python discover.py
+        run: python -m features.reel_shelf.src.discover
       - name: Save successful channels even on partial failure
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
+        working-directory: features/reel_shelf/data
         run: |
           if [ ! -d archive ]; then exit 0; fi
           git add -- archive/ catalog.json
@@ -52,6 +61,7 @@ jobs:
           git push
       - name: Check one YouTube thumbnail on push
         if: github.event_name == 'push'
+        working-directory: features/reel_shelf/data
         continue-on-error: true
         run: |
           python - <<'PY'

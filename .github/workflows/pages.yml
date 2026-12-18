@@ -1,4 +1,4 @@
-name: Publish video list
+name: Publish site
 on:
   workflow_run:
     workflows: ["Archive YouTube videos"]
@@ -6,7 +6,12 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ['web/**', 'catalog.json', 'catalog.py', 'build_pages.py', 'series.py', 'characters.py', 'characters.json', 'character_overrides.json', 'channel_icons.py', '.github/workflows/pages.yml', 'archive/**', 'history/**', 'channels.csv']
+    paths:
+      - .github/workflows/pages.yml
+      - build_site.py
+      - site/**
+      - shared/**
+      - features/**
   workflow_dispatch:
 
 permissions:
@@ -30,9 +35,11 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - run: python3 build_pages.py
-      - run: python3 channel_icons.py
-        continue-on-error: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest
+      - run: python build_site.py --online
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from catalog import classify_channel, complete_catalog
-from discover import discover, pv_name, update
+from ..src.catalog import classify_channel, complete_catalog
+from ..src.discover import discover, pv_name, update
 
 
 def video(title, kind="video", vid="pv"):

@@ -447,7 +447,7 @@ async function saveCatalog(data, sha, token) {
   const bytes = new TextEncoder().encode(JSON.stringify(data, null, 2) + '\n');
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  const response = await fetch('https://api.github.com/repos/kanatafolt/rss-feed-archive/contents/catalog.json', {
+  const response = await fetch('https://api.github.com/repos/kanatafolt/rss-feed-archive/contents/features/reel_shelf/data/catalog.json', {
     method:'PUT', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
     headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
     body:JSON.stringify({message:'Update Reel Shelf lists and video assignments', branch:'main',

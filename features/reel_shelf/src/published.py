@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from urllib.request import urlopen
 from xml.etree import ElementTree as ET
 
-from archive import NS
+from .archive import NS
 
 PLAYLISTS = {"video": "UULF", "short": "UUSH", "live": "UULV"}
 

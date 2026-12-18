@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from characters import OVERRIDES, characters
+from ..src.characters import OVERRIDES, characters
 
 
 class CharacterTests(unittest.TestCase):

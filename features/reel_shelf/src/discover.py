@@ -2,9 +2,9 @@
 import json
 import re
 import unicodedata
-from pathlib import Path
+from .paths import DATA
 
-from characters import ROSTER, normalize
+from .characters import ROSTER, normalize
 
 # NFKC folds full-width spaces, brackets, colons, pipes and ampersands.
 # Require each channel's own series marker and title structure, not just "PV".
@@ -114,4 +114,4 @@ def update(root):
 
 
 if __name__ == "__main__":
-    print(f"::notice::New characters: {update(Path('.'))}")
+    print(f"::notice::New characters: {update(DATA)}")

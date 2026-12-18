@@ -1,5 +1,5 @@
 import unittest
-from catalog import classify_channel, complete_catalog
+from ..src.catalog import classify_channel, complete_catalog
 
 
 class CatalogTests(unittest.TestCase):

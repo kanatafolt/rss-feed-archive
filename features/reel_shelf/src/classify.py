@@ -3,8 +3,8 @@ import json
 import re
 from urllib.request import urlopen
 from collections import Counter
-from pathlib import Path
-from published import resolve_estimates
+from .paths import DATA
+from .published import resolve_estimates
 
 TABS = {"shorts": "short", "streams": "live", "videos": "video"}
 
@@ -79,6 +79,6 @@ def classify(path):
 
 if __name__ == "__main__":
     counts = Counter()
-    for path in sorted(Path("archive").glob("UC*.jsonl")):
+    for path in sorted((DATA / "archive").glob("UC*.jsonl")):
         counts.update(classify(path))
     print(f"::notice::Video types: {dict(counts)}")

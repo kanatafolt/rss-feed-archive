@@ -8,7 +8,10 @@
 <script defer src="editor.js"></script>
 <script defer src="app.js"></script>
 <header><div class="wrap">
+  <nav class="site-nav" aria-label="サイト内移動">
+  <a class="home" href="../" aria-label="ゲーム情報のトップへ" title="トップへ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></a>
   <a class="logo" href="./"><img src="favicon.svg" width="40" height="40" alt="">Reel Shelf</a>
+  </nav>
   <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" aria-label="動画・チャンネルを検索" placeholder="動画・チャンネルを検索"></label>
 </div></header>
@@ -91,7 +94,7 @@
 </dialog>
 <dialog id="auth" aria-labelledby="save-title">
   <h3 id="save-title">変更を公開</h3>
-  <div>kanatafolt/rss-feed-archive の main にある catalog.json を更新します。公開まで数分かかる場合があります。</div>
+  <div>kanatafolt/rss-feed-archive の main にある features/reel_shelf/data/catalog.json を更新します。公開まで数分かかる場合があります。</div>
   <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Fine-grained token を作成</a>し、対象をこのリポジトリだけに限定して Contents の Read and write を許可してください。トークンは保存しません。</p>
   <input id="token" type="password" autocomplete="off" aria-label="GitHubトークン" placeholder="github_pat_…">
   <output id="save-status" aria-live="polite"></output>

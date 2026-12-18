@@ -2,12 +2,11 @@
 import json
 import re
 import unicodedata
-from pathlib import Path
+from .paths import DATA
 from functools import lru_cache
 
-ROOT = Path(__file__).parent
-ROSTER = json.loads((ROOT / "characters.json").read_text(encoding="utf-8"))
-OVERRIDES = json.loads((ROOT / "character_overrides.json").read_text(encoding="utf-8"))
+ROSTER = json.loads((DATA / "characters.json").read_text(encoding="utf-8"))
+OVERRIDES = json.loads((DATA / "character_overrides.json").read_text(encoding="utf-8"))
 
 
 def normalize(value):

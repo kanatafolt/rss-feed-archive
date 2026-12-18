@@ -5,14 +5,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import archive
+from ..src import archive
 
 
 class ArchiveTest(unittest.TestCase):
     def setUp(self):
-        self.watch = self.enterContext(patch("archive.watch_preview", return_value=None))
+        self.watch = self.enterContext(patch("features.reel_shelf.src.archive.watch_preview", return_value=None))
 
-    @patch("archive.urlopen")
+    @patch("features.reel_shelf.src.archive.urlopen")
     def test_cache_and_deduplication(self, fetch):
         channel = "UC" + "a" * 22
         page = f'<link rel="canonical" href="https://www.youtube.com/channel/{channel}">'
@@ -34,13 +34,13 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(record["thumbnail_url"], "https://i.ytimg.com/vi/abc/hqdefault.jpg")
             self.assertEqual(fetch.call_count, 3)
 
-    @patch("archive.channels", return_value=["@a", "@b"])
-    @patch("archive.collect", side_effect=[TimeoutError("timeout"), 1])
+    @patch("features.reel_shelf.src.archive.channels", return_value=["@a", "@b"])
+    @patch("features.reel_shelf.src.archive.collect", side_effect=[TimeoutError("timeout"), 1])
     def test_continue_after_failure(self, collect, channels):
         self.assertEqual(archive.main(), 1)
         self.assertEqual(collect.call_count, 2)
 
-    @patch("archive.read_feed")
+    @patch("features.reel_shelf.src.archive.read_feed")
     def test_backfill_after_outage(self, feed):
         video = {"video_id": "abc", "title": "動画", "published": None}
         dated = dict(video, published="2026-01-01T00:00:00Z")
@@ -55,8 +55,8 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(record["published"], dated["published"])
             self.assertNotIn("published_estimated", record)
 
-    @patch("archive.read_feed", return_value=[{"video_id": "abc", "published": None}])
-    @patch("archive.datetime")
+    @patch("features.reel_shelf.src.archive.read_feed", return_value=[{"video_id": "abc", "published": None}])
+    @patch("features.reel_shelf.src.archive.datetime")
     def test_first_hour_is_preserved(self, clock, feed):
         from datetime import datetime, UTC
         with tempfile.TemporaryDirectory() as tmp:
@@ -70,8 +70,8 @@ class ArchiveTest(unittest.TestCase):
                 self.assertEqual(record["published"], "2026-12-16T07:00:00+00:00")
                 self.assertTrue(record["published_estimated"])
 
-    @patch("archive.read_video_tab")
-    @patch("archive.read_feed")
+    @patch("features.reel_shelf.src.archive.read_video_tab")
+    @patch("features.reel_shelf.src.archive.read_feed")
     def test_localized_title_preserves_date(self, feed, tab):
         video = {"video_id": "abc", "title": "Trailer", "published": "2026-01-01T00:00:00Z"}
         feed.side_effect = [[video.copy()], [video.copy()], [video.copy()]]
@@ -93,7 +93,7 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(archive.preview("字" * 130), "字" * 120)
         self.assertIsNone(archive.preview(" \n"))
 
-    @patch("archive.read_feed")
+    @patch("features.reel_shelf.src.archive.read_feed")
     def test_preview_survives_date_update(self, feed):
         self.watch.return_value = "冒頭"
         video = {"video_id": "abc", "title": "動画", "published": None}
