@@ -3,6 +3,7 @@ import csv
 import json
 import re
 import shutil
+from series import category
 from datetime import datetime
 from pathlib import Path
 
@@ -39,6 +40,7 @@ def videos(handle):
         video = json.loads(line)
         records.append(dict(id=video["video_id"], title=video["title"],
                             date=video["published"],
+                            series=category(handle, video.get("video_type"), video["title"]),
                             type=video.get("video_type", "unknown"),
                             estimated=video.get("published_estimated", False)))
     # Keep feed order when multiple estimated timestamps coincide.

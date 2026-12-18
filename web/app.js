@@ -70,7 +70,7 @@ function card({channel, video}) {
 }
 
 const normalize = value => value.normalize('NFKC').toLowerCase().trim();
-const modes = ['', '#latest', '#games'];
+const modes = ['', '#latest', '#games', '#series'];
 let selected = null;
 let listView = false;
 
@@ -151,29 +151,91 @@ function updateRecent() {
   }
 }
 
+let seriesType = 'video';
+
+function updateExpand() {
+  $('#expand').textContent = results.querySelector('details:not([open])') ? 'すべて開く' : 'すべて閉じる';
+}
+
+function seriesGroup({c, items}, index) {
+  const group = document.createElement('div');
+  group.className = 'collection';
+  const title = document.createElement('h2');
+  title.append(badge(c), channelLink(c));
+  group.append(title);
+  const categories = new Map();
+  for (const item of items) {
+    const name = item.video.series || 'その他';
+    if (!categories.has(name)) categories.set(name, []);
+    categories.get(name).push(item);
+  }
+  const names = [...categories.keys()].sort((a,b) => Number(a === 'その他') - Number(b === 'その他'));
+  names.forEach((name, i) => {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const count = document.createElement('small');
+    const videos = categories.get(name);
+    count.textContent = videos.length + ' 本';
+    summary.append(name, count);
+    const grid = document.createElement('section');
+    grid.setAttribute('aria-label', c.name + '・' + name);
+    grid.append(...videos.map(card));
+    details.append(summary, grid);
+    details.open = Boolean(selected || search.value.trim() || (!index && !i));
+    details.ontoggle = updateExpand;
+    group.append(details);
+  });
+  return group;
+}
+
+$('#expand').onclick = () => {
+  const open = Boolean(results.querySelector('details:not([open])'));
+  results.querySelectorAll('details').forEach(d => d.open = open);
+};
+for (const button of document.querySelectorAll('[data-type]')) {
+  button.onclick = () => {
+    seriesType = button.dataset.type;
+    render();
+  };
+}
+
 function render() {
   const mode = location.hash;
   const grouped = mode === '#games';
+  const series = mode === '#series';
+  $('#types').hidden = series;
+  $('#series-tools').hidden = !series;
+  $('h1').textContent = series ? 'シリーズ別' : '最新動画';
+  search.placeholder = series ? 'シリーズ・動画・ゲームを検索' : '動画・チャンネルを検索';
+  mark('#series-tools div', seriesType === 'video' ? 0 : 1);
   const query = normalize(search.value);
   mark('#tabs', Math.max(0, modes.indexOf(mode)));
   mark('#filters', feed.indexOf(selected) + 1);
   mark('#views', Number(listView));
-  $('#views').hidden = grouped;
-  results.className = grouped ? 'shelves' : listView ? 'list' : '';
+  $('#views').hidden = grouped || series;
+  results.className = series ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();
   const groups = feed.filter(c => !selected || selected === c).map(c => {
-    const filtered = c.videos.filter(v => !hidden.has(v.type))
-      .filter(v => normalize([c.name, c.handle, v.title].join(' ')).includes(query));
+    const filtered = c.videos.filter(v => series ? v.type === seriesType : !hidden.has(v.type))
+      .filter(v => normalize([c.name, c.handle, v.title, series ? v.series : ''].join(' ')).includes(query));
     const items = (mode === '#latest' ? filtered.slice(0,1) : filtered)
       .map(video => ({video, channel:c}));
     return {c, items};
   }).filter(group => group.items.length);
   const matches = groups.flatMap(group => group.items);
-  results.replaceChildren(...(grouped ? groups.map(({c, items}) => shelf(c, items)) :
-    matches.sort((a,b) => Date.parse(b.video.date) - Date.parse(a.video.date)).map(card)));
+  if (series) {
+    results.replaceChildren(...groups.map(seriesGroup));
+    $('#expand').hidden = !matches.length;
+    updateExpand();
+  } else if (grouped) {
+    results.replaceChildren(...groups.map(({c, items}) => shelf(c, items)));
+  } else {
+    matches.sort((a,b) => Date.parse(b.video.date) - Date.parse(a.video.date));
+    results.replaceChildren(...matches.map(card));
+  }
   updateRecent();
   $('#count').textContent = matches.length + ' 本';
-  statusLine.textContent = matches.length ? '' : $('#types :checked')
+  statusLine.textContent = matches.length ? '' : series || $('#types :checked')
     ? '該当する動画がありません。' : '表示する動画の種類を選んでください。';
 }
 

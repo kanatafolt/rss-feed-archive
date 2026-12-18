@@ -19,6 +19,7 @@
       <button aria-pressed="true">新着順</button>
       <button aria-pressed="false">各最新1本</button>
       <button aria-pressed="false">ゲーム別</button>
+      <button aria-pressed="false">シリーズ別</button>
     </div>
     <div id="views">
       <button aria-label="グリッド表示" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
@@ -26,16 +27,23 @@
     </div>
   </div>
   <div id="types" role="group" aria-label="表示する動画の種類"></div>
+  <div id="series-tools" hidden>
+    <div role="group" aria-label="シリーズの種類">
+      <button data-type="video" aria-pressed="true">動画</button>
+      <button data-type="short" aria-pressed="false">ショート</button>
+    </div>
+    <button id="expand">すべて開く</button>
+  </div>
   <p role="status">読み込み中…</p>
   <section aria-label="動画一覧"></section>
   <footer>公開日時は日本時間で表示しています。「新着」は朝5時区切りで昨日と今日の投稿です。「推定」は初回取得時刻に基づきます。</footer>
 </main>
 <template>
   <div class="card">
-    <div class="art"><strong></strong><span class="kind"></span><span class="recent" hidden>新着</span><img alt="" loading="lazy">
+    <div class="art"><strong></strong><span class="kind"></span><img alt="" loading="lazy">
       <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg>
     </div>
-    <div class="info"><b></b><h2><a class="video" target="_blank" rel="noopener"></a></h2><time></time></div>
+    <div class="info"><b></b><h2><span class="recent" hidden>新着</span><a class="video" target="_blank" rel="noopener"></a></h2><time></time></div>
   </div>
 </template>
 </html>
