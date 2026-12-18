@@ -220,6 +220,8 @@ def collect(handle, directory):
                 continue
         if not item["published"]:
             item = {**item, "published": hour, "published_estimated": True}
+        if previous and "video_type" in previous:
+            item["video_type"] = previous["video_type"]
         records[vid] = {**item, "channel_id": channel,
                         "url": f"https://www.youtube.com/watch?v={vid}"}
         changed = True
