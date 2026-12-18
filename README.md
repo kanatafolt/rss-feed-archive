@@ -36,7 +36,7 @@ main で channels.csv、archive.py、ワークフローのいずれかを更新�
 
 ## 最新動画の一覧
 
-[Reel Shelf](https://kanatafolt.github.io/rss-feed-archive/) は登録中の全動画を新着順に表示します。初期表示は「動画」のみです。「各最新1本」で各チャンネルの新着を比較できます。[ゲーム別](https://kanatafolt.github.io/rss-feed-archive/#games) は行ごとに左右にスクロールできます。ゲーム選択と検索は表示を切り替えても維持します。推定日時が同じ場合はファイル内で先にある動画を優先します。
+[Reel Shelf](https://kanatafolt.github.io/rss-feed-archive/) は登録中の全動画を新着順に表示します。初期表示は「動画」のみです。[ゲーム別](https://kanatafolt.github.io/rss-feed-archive/#games) は行ごとに左右にスクロールできます。ゲーム選択と検索は表示を切り替えても維持します。推定日時が同じ場合はファイル内で先にある動画を優先します。
 
 Settings → Pages → Source は GitHub Actions を使用します。独立した Publish video list が取得処理の終了後（一部失敗時も含む）に main の保存データから再生成します。新しいチャンネルは取得後にハンドル名で表示されます。表示名は build_pages.py の NAMES で指定できます。
 
@@ -64,7 +64,7 @@ Archive YouTube videos は archive.py による取得後、保存コミット前
 - short はショート、live はライブ（アーカイブを含む）、video は通常動画です。
 - YouTube の shorts、streams、videos タブの先頭各90件を順に動画IDで照合します。未解決のものは視聴ページで同じ動画IDの isLiveContent が true なら live とします。
 - 照合できない動画は unknown にし、次回再試行します。削除・非公開、タブの掲載範囲外などで未判定が残る場合があります。
-- 全タブで種別を1つ選択します。タブ移動時は選択を保ち、再読み込みで「動画」に戻ります。「各最新1本」は絞り込み後に各ゲームの先頭を表示します。ブラウザでは種別の調査を行いません。
+- 全タブで種別を1つ選択します。タブ移動時は選択を保ち、再読み込みで「動画」に戻ります。ブラウザでは種別の調査を行いません。
 
 分類導入前の復元地点は [pages-v5](https://github.com/kanatafolt/rss-feed-archive/tree/pages-v5) です。表示だけ戻す場合は git restore --source=pages-v5 -- web/ build_pages.py を使います。分類も停止する場合は archive.py と .github/workflows/youtube.yml も同じタグから復元できます。archive/ は巻き戻さず、蓄積した動画を保持してください。
 
@@ -97,6 +97,8 @@ Archive YouTube videos は archive.py による取得後、保存コミット前
 Pages の生成時に過去分と新着分をまとめて分類します。`characters.json` にチャンネルごとの名前を登録します。別名は `"蛍|女性主人公"` のように区切り、先頭を表示名にします。タイトルに複数の名前があれば、それぞれの一覧に掲載します。全体の本数では同じ動画を一度だけ数えます。名前が見つからない動画やキャラに関係しない動画は「未分類」に入ります。
 
 手動で指定する場合は `character_overrides.json` に YouTube の動画 ID と表示名の配列を記載します。例として `{"abcdefghijk": ["リネ", "リネット"]}` とすると、その動画の自動判定を置き換えます。空配列で「未分類」に固定できます。どちらのファイルも main に反映すると再公開されます。変更前の復元地点は `pages-v12` です。
+
+シリーズ別・キャラ別の一覧では、ゲーム見出し下のタブから個別ページへ移動できます。一覧と個別ページのタブは最大3行で、収まらない場合は横スクロールできます。
 
 ## 編集モード（pages-v13 以降）
 

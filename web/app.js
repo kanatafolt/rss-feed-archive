@@ -93,7 +93,7 @@ function card({channel, video}) {
 }
 
 const normalize = value => value.normalize('NFKC').toLowerCase().trim();
-const modes = ['', '#latest', '#games', '#series', '#characters'];
+const modes = ['', '#games', '#series', '#characters'];
 let selected = null;
 let listView = false;
 
@@ -233,6 +233,51 @@ function listNames(channel, byCharacter, present) {
   return rows ? rows.map(([, name]) => name).filter(name => present.has(name)) : [...present];
 }
 
+function fillTabs(tabs, channel, mode, names, name) {
+  tabs.setAttribute('aria-label', channel.name + '・' + (mode === '#characters' ? 'キャラ' : 'シリーズ') + '選択');
+  const strip = document.createElement('div');
+  for (const key of names) {
+    const link = document.createElement('a');
+    link.href = groupURL(mode, channel, key);
+    link.textContent = key;
+    if (key === name) link.setAttribute('aria-current', 'page');
+    strip.append(link);
+  }
+  tabs.replaceChildren(strip);
+}
+
+function revealCurrent(tabs, left) {
+  tabs.scrollLeft = left;
+  const current = tabs.querySelector('[aria-current]');
+  if (current && (current.offsetLeft < left || current.offsetLeft + current.offsetWidth > left + tabs.clientWidth)) {
+    tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
+  }
+}
+
+// Find the minimum strip width that fits the links in at most three rows.
+// Wider viewports use normal wrapping, without reserving empty rows.
+function sizeTabs(tabs) {
+  const strip = tabs.firstElementChild;
+  const gap = parseFloat(getComputedStyle(strip).columnGap);
+  const widths = Array.from(strip.children, link => link.getBoundingClientRect().width);
+  let low = Math.ceil(Math.max(0, ...widths));
+  let high = Math.ceil(widths.reduce((sum, width) => sum + width + gap, 0));
+  while (low < high) {
+    const limit = Math.floor((low + high) / 2);
+    let rows = 1, used = 0;
+    for (const width of widths) {
+      if (used + width > limit) {
+        rows++;
+        used = 0;
+      }
+      used += width + gap;
+    }
+    if (rows > 3) low = limit + 1;
+    else high = limit;
+  }
+  strip.style.minWidth = low + 'px';
+}
+
 function showDetailTabs() {
   const {channel, name, mode} = detail;
   const videos = channel.videos.filter(v => v.type === activeType);
@@ -243,21 +288,10 @@ function showDetailTabs() {
   $('.back').href = mode;
   $('.back').textContent = '‹ ' + label + '一覧に戻る';
   const tabs = $('#mini-tabs');
-  tabs.setAttribute('aria-label', label + '選択');
   const left = tabs.scrollLeft;
-  tabs.replaceChildren();
-  for (const key of names) {
-    const link = document.createElement('a');
-    link.href = groupURL(mode, channel, key);
-    link.textContent = key;
-    if (key === name) link.setAttribute('aria-current', 'page');
-    tabs.append(link);
-  }
-  tabs.scrollLeft = left;
-  const current = tabs.querySelector('[aria-current]');
-  if (current && (current.offsetLeft < left || current.offsetLeft + current.offsetWidth > left + tabs.clientWidth)) {
-    tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
-  }
+  fillTabs(tabs, channel, mode, names, name);
+  sizeTabs(tabs);
+  revealCurrent(tabs, left);
   const title = document.createElement('span');
   title.textContent = channel.name + ' / ' + name;
   title.append(document.createElement('small'));
@@ -347,7 +381,12 @@ function collection({c, items}, mode) {
       categories.get(name).push(item);
     }
   }
-  for (const name of listNames(c, byCharacter, new Set(categories.keys()))) {
+  const names = listNames(c, byCharacter, new Set(categories.keys()));
+  const tabs = document.createElement('nav');
+  tabs.className = 'mini-tabs';
+  fillTabs(tabs, c, mode, names);
+  group.append(tabs);
+  for (const name of names) {
     group.append(shelf(c, categories.get(name), name, mode));
   }
   return group;
@@ -388,8 +427,7 @@ function render() {
     const filtered = c.videos.filter(v => v.type === activeType && (!detail ||
       (byCharacter ? characterNames(v).includes(detail.name) : (v.series || 'その他') === detail.name)))
       .filter(v => normalize([c.name, c.handle, v.title, v.series, ...(byCharacter ? characterNames(v) : [])].join(' ')).includes(query));
-    const items = (mode === '#latest' ? filtered.slice(0,1) : filtered)
-      .map(video => ({video, channel:c}));
+    const items = filtered.map(video => ({video, channel:c}));
     return {c, items};
   }).filter(group => group.items.length);
   const matches = groups.flatMap(group => group.items);
@@ -402,6 +440,7 @@ function render() {
     $('#detail h2 small').textContent = matches.length + ' 本';
   } else if (series || byCharacter) {
     results.replaceChildren(...groups.map(group => collection(group, mode)));
+    results.querySelectorAll('.mini-tabs').forEach(sizeTabs);
   } else if (grouped) {
     results.replaceChildren(...groups.map(({c, items}) => shelf(c, items)));
   } else {
