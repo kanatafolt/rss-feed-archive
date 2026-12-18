@@ -23,3 +23,10 @@ class ClassificationTest(unittest.TestCase):
             tabs.assert_not_called()
             rows = list(map(json.loads, path.read_text().splitlines()))
             self.assertEqual([r["video_type"] for r in rows], ["short", "video", "live", "video"])
+
+    def test_player_metadata_requires_matching_id(self):
+        from classify import player_is_live
+        page = '{"videoDetails":{"videoId":"abc","isLiveContent":true}}'
+        self.assertTrue(player_is_live(page, "abc"))
+        self.assertFalse(player_is_live(page, "other"))
+        self.assertFalse(player_is_live(page.replace("true", "false"), "abc"))
