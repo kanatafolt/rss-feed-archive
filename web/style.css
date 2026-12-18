@@ -173,6 +173,7 @@ dialog input:focus-visible {outline:2px solid var(--accent)}
 #entries {overflow:auto;flex:1 0 135px;overscroll-behavior:contain;border-block:1px solid #dddfea}
 #entries>div {padding:10px 4px;border-bottom:1px solid #eff0f7}
 #entries label {flex:1;min-width:0;padding:0;background:none;cursor:pointer;color:inherit;overflow-wrap:anywhere;font-size:13px}
+#entries img {flex:none;width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:7px;background:#ebedf4}
 #entries small {display:block;margin-top:4px}
 #entries input {width:18px;height:18px;flex:none;accent-color:var(--accent)}
 #entries>div:has(:checked) {background:#f6f5ff}
@@ -193,5 +194,9 @@ dialog button:disabled {opacity:.45;cursor:default}
  #edit,dialog button {font-size:12px;padding:0 7px}
  dialog select {font-size:12px;padding:0 4px}
  #editor-title {font-size:14px}
- #entries label {font-size:12px;gap:6px}
+ #entries>div {display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:center}
+ #entries label {width:100%;font-size:12px;gap:6px;grid-row:1/3}
+ #entries img {width:clamp(72px,22vw,104px)}
+ #entries a {grid-column:2}
+ #entries label+a {grid-row:1/3}
 }

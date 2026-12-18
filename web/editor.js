@@ -91,7 +91,17 @@ function openEditor(initial, characters, initialName) {
         sub.textContent = (v.day || v.date?.slice(0,10) || '') + '  ' +
           (ids.map(id => names.get(id)).join('・') || '未分類');
         text.append(v.title, sub);
-        label.append(checkbox, text);
+        const thumb = new Image();
+        thumb.alt = '';
+        thumb.loading = 'lazy';
+        thumb.decoding = 'async';
+        const base = 'https://i.ytimg.com/vi/' + encodeURIComponent(v.id);
+        thumb.onerror = () => {
+          thumb.onerror = () => { thumb.style.visibility = 'hidden'; };
+          thumb.src = base + '/hqdefault.jpg';
+        };
+        thumb.src = base + '/mqdefault.jpg';
+        label.append(checkbox, thumb, text);
         row.append(label);
         if (manual) {
           const reset = document.createElement('button');
