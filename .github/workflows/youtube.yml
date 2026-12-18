@@ -2,7 +2,7 @@ name: Archive YouTube videos
 on:
   push:
     branches: [main]
-    paths: [channels.csv, archive.py, classify.py, published.py, .github/workflows/youtube.yml]
+    paths: [channels.csv, archive.py, classify.py, published.py, discover.py, .github/workflows/youtube.yml]
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -37,11 +37,14 @@ jobs:
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
         timeout-minutes: 8
         run: python classify.py
+      - name: Register new characters from solo PVs
+        if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
+        run: python discover.py
       - name: Save successful channels even on partial failure
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
         run: |
           if [ ! -d archive ]; then exit 0; fi
-          git add -- archive/
+          git add -- archive/ catalog.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
