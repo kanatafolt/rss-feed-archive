@@ -99,5 +99,4 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
 .video:after {content:"";position:absolute;inset:0;border-radius:12px}
 .video:focus-visible:after {outline:2px solid var(--accent)}
 .channel {position:relative;z-index:1}
-.channel:after {content:" ↗";font-size:.95em}
 .channel:hover {text-decoration:underline;text-underline-offset:3px}
