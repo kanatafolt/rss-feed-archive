@@ -9,7 +9,7 @@ const format = new Intl.DateTimeFormat('sv-SE', {
   hour:'2-digit', minute:'2-digit'
 });
 let feed = [];
-const kinds = {video:'通常動画', short:'ショート', live:'ライブ', unknown:'未判定'};
+const kinds = {video:'動画', short:'ショート', live:'ライブ', unknown:'未判定'};
 const key = 'reel-shelf.hidden-types';
 let hidden = new Set(['short']);
 try {
@@ -135,6 +135,22 @@ function mark(id, index) {
   [...$(id).children].forEach((button, i) => button.setAttribute('aria-pressed', i === index));
 }
 
+// 05:00 JST is 20:00 UTC on the preceding calendar day.
+function isRecent(published, now) {
+  const day = 86400000;
+  const shift = 4 * 3600000;
+  const yesterday = (Math.floor((now + shift) / day) - 1) * day - shift;
+  return published >= yesterday && published <= now;
+}
+
+function updateRecent() {
+  const now = Date.now();
+  for (const tile of results.querySelectorAll('.card')) {
+    const date = Date.parse(tile.querySelector('time').dateTime);
+    tile.querySelector('.recent').hidden = !isRecent(date, now);
+  }
+}
+
 function render() {
   const mode = location.hash;
   const grouped = mode === '#games';
@@ -155,6 +171,7 @@ function render() {
   const matches = groups.flatMap(group => group.items);
   results.replaceChildren(...(grouped ? groups.map(({c, items}) => shelf(c, items)) :
     matches.sort((a,b) => Date.parse(b.video.date) - Date.parse(a.video.date)).map(card)));
+  updateRecent();
   $('#count').textContent = matches.length + ' 本';
   statusLine.textContent = matches.length ? '' : $('#types :checked')
     ? '該当する動画がありません。' : '表示する動画の種類を選んでください。';
@@ -177,6 +194,8 @@ async function init() {
     listView = i === 1;
     render();
   });
+  setInterval(updateRecent, 30000);
+  document.addEventListener('visibilitychange', updateRecent);
   window.onhashchange = search.oninput = render;
   render();
 }

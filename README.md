@@ -67,3 +67,11 @@ Archive YouTube videos は archive.py による取得後、保存コミット前
 - 表示する種別は複数選択でき、選択をブラウザに保存します。「各最新1本」は絞り込み後に各ゲームの先頭を表示します。ブラウザでは種別の調査を行いません。
 
 分類導入前の復元地点は [pages-v5](https://github.com/kanatafolt/rss-feed-archive/tree/pages-v5) です。表示だけ戻す場合は git restore --source=pages-v5 -- web/ build_pages.py を使います。分類も停止する場合は archive.py と .github/workflows/youtube.yml も同じタグから復元できます。archive/ は巻き戻さず、蓄積した動画を保持してください。
+
+## 公開日時の補完と新着
+
+チャンネルRSSの公開日時がない場合、分類時に published.py が動画種別ごとの再生リストRSS（UULF、UUSH、UULV、動画は人気順の UULP も対象）を確認します。チャンネルIDと動画IDが一致し、タイムゾーンを含む published が取れた場合だけ推定値を置き換えます。取得できなければ推定表示を維持し、次回も照合します。
+
+初回の一括補完では85本を上記RSSから、掲載範囲を外れた残り3本を公式再生リストのRSSから復元しました（[照合記録](https://github.com/kanatafolt/rss-feed-archive/actions/runs/50214100955)）。既存の確定日時は維持しています。復元地点は pages-v6 です。
+
+新着は日本時間の朝5時から始まる日を基準に、前日の朝5時から現在までです。未来の日時は除外します。端末の時計と保存された公開日時を使い、表示時にYouTubeへ日時の問い合わせは行いません。

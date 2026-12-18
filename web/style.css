@@ -110,3 +110,5 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
  #types label {font-size:12px;gap:4px}
  .kind {left:5px;top:5px;font-size:10px;padding:3px 5px}
 }
+.recent {position:absolute;z-index:1;right:9px;top:9px;padding:4px 8px;border-radius:6px;background:#c82754;color:white;font:bold 11px Arial,sans-serif;letter-spacing:.06em}
+@media(max-width:500px){.recent {right:5px;top:5px;font-size:10px;padding:3px 5px}}

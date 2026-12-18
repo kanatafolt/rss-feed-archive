@@ -4,6 +4,7 @@ import re
 from urllib.request import urlopen
 from collections import Counter
 from pathlib import Path
+from published import resolve_estimates
 
 TABS = {"shorts": "short", "streams": "live", "videos": "video"}
 
@@ -65,6 +66,8 @@ def classify(path):
         if record.get("video_type") != kind:
             record["video_type"] = kind
             changed = True
+    if resolve_estimates(path.stem, records):
+        changed = True
     if changed:
         temp = path.with_suffix(".tmp")
         with temp.open("w", encoding="utf-8") as out:

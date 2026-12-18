@@ -2,7 +2,7 @@ name: Archive YouTube videos
 on:
   push:
     branches: [main]
-    paths: [channels.csv, archive.py, classify.py, .github/workflows/youtube.yml]
+    paths: [channels.csv, archive.py, classify.py, published.py, .github/workflows/youtube.yml]
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
         env:
           REFRESH_PREVIEWS: ${{ inputs.refresh_previews || contains(github.event.head_commit.message, '[refresh previews]') }}
         run: python archive.py
-      - name: Classify new and unresolved videos
+      - name: Classify videos and resolve estimated publication times
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
         timeout-minutes: 8
         run: python classify.py

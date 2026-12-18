@@ -28,11 +28,11 @@
   <div id="types" role="group" aria-label="表示する動画の種類"></div>
   <p role="status">読み込み中…</p>
   <section aria-label="動画一覧"></section>
-  <footer>公開日時は日本時間で表示しています。「推定」は初回取得時刻に基づきます。</footer>
+  <footer>公開日時は日本時間で表示しています。「新着」は朝5時区切りで昨日と今日の投稿です。「推定」は初回取得時刻に基づきます。</footer>
 </main>
 <template>
   <div class="card">
-    <div class="art"><strong></strong><span class="kind"></span><img alt="" loading="lazy">
+    <div class="art"><strong></strong><span class="kind"></span><span class="recent" hidden>新着</span><img alt="" loading="lazy">
       <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg>
     </div>
     <div class="info"><b></b><h2><a class="video" target="_blank" rel="noopener"></a></h2><time></time></div>
