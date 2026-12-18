@@ -6,7 +6,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ['web/**', 'build_pages.py', 'series.py', 'channel_icons.py', '.github/workflows/pages.yml', 'archive/**', 'channels.csv']
+    paths: ['web/**', 'build_pages.py', 'series.py', 'channel_icons.py', '.github/workflows/pages.yml', 'archive/**', 'history/**', 'channels.csv']
   workflow_dispatch:
 
 permissions:

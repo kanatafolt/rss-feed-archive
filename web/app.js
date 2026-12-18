@@ -12,6 +12,27 @@ let feed = [];
 const kinds = {video:'動画', short:'ショート', live:'ライブ', unknown:'未判定'};
 let activeType = 'video';
 
+const loaded = new Set(['video', 'unknown']);
+const loading = new Set();
+
+async function loadType(type) {
+  if (loading.has(type)) return;
+  loading.add(type);
+  try {
+    const response = await fetch(type + '.json');
+    if (!response.ok) throw Error(response.status);
+    const groups = await response.json();
+    for (const c of feed) c.videos.push(...(groups[c.handle] || []));
+    loaded.add(type);
+    if (type === activeType) render();
+  } catch (error) {
+    console.error(error);
+    if (type === activeType) statusLine.textContent = '読み込めませんでした。種別をもう一度選んでください。';
+  } finally {
+    loading.delete(type);
+  }
+}
+
 function setupTypes() {
   for (const [type, name] of Object.entries(kinds)) {
     if (type === 'unknown' && !feed.some(c => c.videos.some(v => v.type === type))) continue;
@@ -53,9 +74,17 @@ function card({channel, video}) {
   tile.querySelector('b').append(channelLink(channel));
   watch.textContent = watch.title = video.title;
   const time = tile.querySelector('time');
-  time.dateTime = video.date;
-  time.textContent = format.format(new Date(video.date)).replaceAll('-', '.')
-    + (video.estimated ? '（推定）' : '');
+  if (video.date) {
+    time.dateTime = video.date;
+    time.textContent = format.format(new Date(video.date)).replaceAll('-', '.')
+      + (video.estimated ? '（推定）' : '');
+    tile.querySelector('.recent').hidden = !isRecent(Date.parse(video.date), Date.now());
+  } else if (video.day) {
+    time.dateTime = video.day;
+    time.textContent = video.day.replaceAll('-', '.') + '（米国太平洋時間）';
+  } else {
+    time.textContent = video.period ? video.period + '（推定）' : '公開日時不明';
+  }
   return tile;
 }
 
@@ -91,23 +120,67 @@ function gameButton(c) {
   $('#filters').append(button);
 }
 
+function gameTitle(c) {
+  const title = document.createElement('h2');
+  title.className = 'game-title';
+  title.append(badge(c), channelLink(c));
+  return title;
+}
+
+// Keep the searchable index in memory, but create cards only near the viewport.
+const upcoming = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const target = entry.target;
+    if (!entry.isIntersecting || !target.isConnected) continue;
+    upcoming.unobserve(target);
+    target.loadBatch();
+  }
+}, {rootMargin:'600px 0px'});
+
+function grid(items) {
+  results.replaceChildren();
+  let offset = 0;
+  function appendBatch() {
+    const batch = items.slice(offset, offset + 32);
+    offset += batch.length;
+    results.append(...batch.map(card));
+    if (offset < items.length) {
+      const more = document.createElement('button');
+      more.className = 'more';
+      more.textContent = '続きを表示';
+      more.onclick = more.loadBatch = () => {
+        if (!more.isConnected) return;
+        more.remove();
+        appendBatch();
+      };
+      results.append(more);
+      upcoming.observe(more);
+    }
+  }
+  appendBatch();
+}
+
 function shelf(c, items, seriesName) {
   const group = document.createElement('article');
-  const title = document.createElement(seriesName ? 'h3' : 'h2');
+  const title = seriesName ? document.createElement('h3') : gameTitle(c);
   const label = seriesName ? c.name + '・' + seriesName : c.name;
   if (seriesName) {
     const count = document.createElement('small');
     count.textContent = items.length + ' 本';
     title.append(seriesName, count);
-  } else {
-    title.append(badge(c), channelLink(c));
   }
   const row = document.createElement('div');
   row.className = 'row';
   row.tabIndex = 0;
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', label + 'の動画、新着順');
-  row.append(...items.map(card));
+  let offset = 0;
+  row.loadBatch = () => {
+    const batch = items.slice(offset, offset + 8);
+    offset += batch.length;
+    row.append(...batch.map(card));
+    update();
+  };
   const controls = document.createElement('div');
   controls.className = 'controls';
   for (const direction of [-1, 1]) {
@@ -118,11 +191,18 @@ function shelf(c, items, seriesName) {
     controls.append(button);
   }
   const update = () => {
+    if (!offset) return;
+    if (offset < items.length && row.scrollWidth - row.scrollLeft < row.clientWidth * 1.5) {
+      row.loadBatch();
+      return;
+    }
     controls.hidden = row.scrollWidth <= row.clientWidth + 1;
     controls.firstChild.disabled = row.scrollLeft < 1;
     controls.lastChild.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
   };
   row.onscroll = update;
+  controls.hidden = true;
+  upcoming.observe(row);
   observer.observe(row);
   group.append(title, controls, row);
   return group;
@@ -144,7 +224,9 @@ function isRecent(published, now) {
 function updateRecent() {
   const now = Date.now();
   for (const tile of results.querySelectorAll('.card')) {
-    const date = Date.parse(tile.querySelector('time').dateTime);
+    const stamp = tile.querySelector('time').dateTime;
+    if (!stamp.includes('T')) continue;
+    const date = Date.parse(stamp);
     tile.querySelector('.recent').hidden = !isRecent(date, now);
   }
 }
@@ -152,9 +234,7 @@ function updateRecent() {
 function seriesGroup({c, items}) {
   const group = document.createElement('div');
   group.className = 'collection';
-  const title = document.createElement('h2');
-  title.append(badge(c), channelLink(c));
-  group.append(title);
+  group.append(gameTitle(c));
   const categories = new Map();
   for (const item of items) {
     const name = item.video.series || 'その他';
@@ -180,6 +260,14 @@ function render() {
   $('#views').hidden = grouped;
   results.className = series ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();
+  upcoming.disconnect();
+  if (!loaded.has(activeType)) {
+    results.replaceChildren();
+    $('#count').textContent = '…';
+    statusLine.textContent = '読み込み中…';
+    loadType(activeType);
+    return;
+  }
   const groups = feed.filter(c => !selected || selected === c).map(c => {
     const filtered = c.videos.filter(v => v.type === activeType)
       .filter(v => normalize([c.name, c.handle, v.title, v.series].join(' ')).includes(query));
@@ -193,8 +281,8 @@ function render() {
   } else if (grouped) {
     results.replaceChildren(...groups.map(({c, items}) => shelf(c, items)));
   } else {
-    matches.sort((a,b) => Date.parse(b.video.date) - Date.parse(a.video.date));
-    results.replaceChildren(...matches.map(card));
+    matches.sort((a,b) => b.video.order - a.video.order);
+    grid(matches);
   }
   updateRecent();
   $('#count').textContent = matches.length + ' 本';

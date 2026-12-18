@@ -114,7 +114,13 @@ article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
 #types button {height:34px;padding:0 16px;font-size:13px;border-radius:9px}
 #types [aria-pressed=true] {background:white;box-shadow:0 1px 4px #25215c14}
 .collection {margin:0 0 40px}
-.collection>h2 {font-size:19px;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid #dddfea}
+.game-title {font-size:19px;min-height:40px;margin:0;overflow:visible;overflow-wrap:anywhere}
+.collection>.game-title {margin-bottom:12px;width:calc(100% - 94px)}
+article>.game-title {grid-column:1/-1;padding-right:94px;grid-row:1}
+article:has(.game-title) .controls {grid-column:2;grid-row:1}
+.more {grid-column:1/-1;color:var(--accent)}
+.row:empty {height:clamp(220px,23vw,285px)}
+html {scrollbar-gutter:stable}
 .collection h3 {font-size:16px;margin:0;min-height:36px}
 .collection small {font-size:12px;font-weight:normal;color:#686d81;white-space:nowrap}
 @media(max-width:500px){
