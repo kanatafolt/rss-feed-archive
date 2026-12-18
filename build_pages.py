@@ -1,5 +1,6 @@
 """Build the public feed from local archive files without network access."""
 import csv
+import hashlib
 import json
 import re
 import shutil
@@ -131,11 +132,22 @@ def videos(handle):
     return sorted(records, key=lambda v: v["order"], reverse=True)
 
 
+def version_assets(site):
+    """Invalidate browser caches when a script or stylesheet changes."""
+    index = site / "index.html"
+    html = index.read_text(encoding="utf-8")
+    for asset in ("app.js", "style.css"):
+        digest = hashlib.sha256((site / asset).read_bytes()).hexdigest()[:16]
+        html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
+    index.write_text(html, encoding="utf-8")
+
+
 if __name__ == "__main__":
     with open("channels.csv", encoding="utf-8-sig") as source:
         handles = [row["handle"].strip() for row in csv.DictReader(source)]
     feed = [dict(handle=h, name=NAMES.get(h, h), videos=videos(h)) for h in handles]
     shutil.copytree("web", "_site", dirs_exist_ok=True)
+    version_assets(Path("_site"))
     # Fetch other formats only when the visitor switches to them.
     for kind in ("short", "live"):
         groups = {c["handle"]: [v for v in c["videos"] if v["type"] == kind] for c in feed}

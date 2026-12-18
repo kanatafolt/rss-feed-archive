@@ -35,8 +35,9 @@
   <footer>時刻付きの投稿は日本時間、日付のみの投稿は米国太平洋時間です。「新着」は朝5時区切りで昨日と今日の投稿です。過去分の推定年月は前後の投稿、新着の推定日時は初回取得時刻に基づきます。</footer>
 </main>
 <template>
+  <!-- Older cached scripts still write to the hidden .kind element. -->
   <div class="card">
-    <div class="art"><strong></strong><img alt="" loading="lazy"></div>
+    <div class="art"><strong></strong><span class="kind" hidden></span><img alt="" loading="lazy"></div>
     <div class="info"><b></b><h2><span class="recent" hidden>新着</span><a class="video" target="_blank" rel="noopener"></a></h2><time></time></div>
   </div>
 </template>
