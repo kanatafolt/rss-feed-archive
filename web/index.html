@@ -12,7 +12,7 @@
     <input type="search" aria-label="動画・チャンネルを検索" placeholder="動画・チャンネルを検索"></label>
 </div></header>
 <main class="wrap">
-  <div class="heading"><h1>最新動画</h1><span id="count"></span></div>
+  <div class="heading"><h1>最新動画</h1></div>
   <nav id="filters" aria-label="ゲーム選択"></nav>
   <div class="bar">
     <div id="tabs">
@@ -21,18 +21,14 @@
       <button aria-pressed="false">ゲーム別</button>
       <button aria-pressed="false">シリーズ別</button>
     </div>
+    <span id="count"></span>
+  </div>
+  <div class="tools">
+    <div id="types" role="group" aria-label="表示する動画の種類"></div>
     <div id="views">
       <button aria-label="グリッド表示" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
       <button aria-label="リスト表示" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
     </div>
-  </div>
-  <div id="types" role="group" aria-label="表示する動画の種類"></div>
-  <div id="series-tools" hidden>
-    <div role="group" aria-label="シリーズの種類">
-      <button data-type="video" aria-pressed="true">動画</button>
-      <button data-type="short" aria-pressed="false">ショート</button>
-    </div>
-    <button id="expand">すべて開く</button>
   </div>
   <p role="status">読み込み中…</p>
   <section aria-label="動画一覧"></section>
