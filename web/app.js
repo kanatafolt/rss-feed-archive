@@ -92,7 +92,7 @@ function card({channel, video}) {
 }
 
 const normalize = value => value.normalize('NFKC').toLowerCase().trim();
-const modes = ['', '#latest', '#games', '#series'];
+const modes = ['', '#latest', '#games', '#series', '#characters'];
 let selected = null;
 let listView = false;
 
@@ -167,18 +167,16 @@ function grid(items, container = results) {
 }
 
 let detail = null;
-let returnLink = '';
 let returnSearch = '';
 const order = $('#detail select');
 
-function seriesURL(channel, name) {
-  return '#series?' + new URLSearchParams({game:channel.handle, type:activeType, name});
+function groupURL(mode, channel, name) {
+  return mode + '?' + new URLSearchParams({game:channel.handle, type:activeType, name});
 }
 
 function exitDetail() {
+  history.replaceState(null, '', detail.mode);
   detail = null;
-  returnLink = '';
-  history.replaceState(null, '', '#series');
 }
 
 function navigate() {
@@ -187,48 +185,82 @@ function navigate() {
   const channel = feed.find(c => c.handle === params.get('game'));
   const type = params.get('type');
   const name = params.get('name');
-  const previous = detail;
-  if (mode === '#series' && channel && name && ['video','short'].includes(type)) {
-    if (!detail) {
-      returnLink = location.hash;
-      returnSearch = search.value;
-    }
-    detail = {channel, name};
+  const validType = mode === '#characters' ? Object.hasOwn(kinds, type)
+    : mode === '#series' && ['video','short'].includes(type);
+  if (channel && name && validType) {
+    if (!detail) returnSearch = search.value;
+    detail = {channel, name, mode};
     activeType = type;
     search.value = '';
     order.value = 'new';
   } else {
-    if (previous && mode === '#series') search.value = returnSearch;
+    if (detail && mode === detail.mode) search.value = returnSearch;
     detail = null;
   }
   render();
-  if (previous && !detail && mode === '#series') {
-    const source = [...document.querySelectorAll('.series-link')].find(a => a.hash === returnLink);
-    if (source) {
-      source.focus({preventScroll:true});
-      source.scrollIntoView({block:'center'});
-    }
-  }
 }
 
-function showSeriesTabs() {
-  const {channel, name} = detail;
-  const names = seriesNames(channel.videos.filter(v => v.type === activeType).map(v => v.series));
+function characterNames(video) {
+  return video.characters?.length ? video.characters : ['未分類'];
+}
+
+function characterCounts(videos) {
+  const counts = new Map();
+  for (const video of videos) {
+    for (const name of characterNames(video)) counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) =>
+    Number(a === '未分類') - Number(b === '未分類') || a.localeCompare(b, 'ja'));
+}
+
+function showDetailTabs() {
+  const {channel, name, mode} = detail;
+  const videos = channel.videos.filter(v => v.type === activeType);
+  const byCharacter = mode === '#characters';
+  const names = byCharacter ? characterCounts(videos).map(([key]) => key)
+    : seriesNames(videos.map(v => v.series || 'その他'));
+  const label = byCharacter ? 'キャラ' : 'シリーズ';
+  $('.back').href = mode;
+  $('.back').textContent = '‹ ' + label + '一覧に戻る';
   const tabs = $('#mini-tabs');
+  tabs.classList.toggle('characters', byCharacter);
+  tabs.setAttribute('aria-label', label + '選択');
+  const left = tabs.scrollLeft;
   tabs.replaceChildren();
   for (const key of names) {
     const link = document.createElement('a');
-    link.href = seriesURL(channel, key);
+    link.href = groupURL(mode, channel, key);
     link.textContent = key;
     if (key === name) link.setAttribute('aria-current', 'page');
     tabs.append(link);
   }
+  tabs.scrollLeft = left;
   const current = tabs.querySelector('[aria-current]');
-  if (current) tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
-  const heading = $('#detail h2');
-  heading.replaceChildren(badge(channel), channel.name + ' / ' + name);
-  heading.focus({preventScroll:true});
-  $('.tools').scrollIntoView({block:'start'});
+  if (current && (current.offsetLeft < left || current.offsetLeft + current.offsetWidth > left + tabs.clientWidth)) {
+    tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
+  }
+  const title = document.createElement('span');
+  title.textContent = channel.name + ' / ' + name;
+  title.append(document.createElement('small'));
+  $('#detail h2').replaceChildren(badge(channel), title);
+}
+
+function characterGroup({c, items}) {
+  const group = document.createElement('div');
+  group.className = 'collection';
+  const links = document.createElement('div');
+  links.className = 'character-list';
+  for (const [name, count] of characterCounts(items.map(item => item.video))) {
+    const link = document.createElement('a');
+    link.href = groupURL('#characters', c, name);
+    const total = document.createElement('small');
+    total.textContent = count + ' 本';
+    link.append(name, total);
+    if (name === '未分類') link.className = 'unassigned';
+    links.append(link);
+  }
+  group.append(gameTitle(c), links);
+  return group;
 }
 
 function seriesNames(names) {
@@ -274,7 +306,7 @@ function shelf(c, items, seriesName) {
   if (seriesName) {
     const link = document.createElement('a');
     link.className = 'series-link';
-    link.href = seriesURL(c, seriesName);
+    link.href = groupURL('#series', c, seriesName);
     const count = document.createElement('small');
     count.textContent = items.length + ' 本';
     link.append(seriesName, count);
@@ -322,13 +354,14 @@ function seriesGroup({c, items}) {
 }
 
 function render() {
-  const mode = detail ? '#series' : location.hash;
+  const mode = location.hash.split('?')[0];
   const game = detail ? detail.channel : selected;
   const panel = $('#detail');
   panel.hidden = !detail;
   if (!detail) delete panel.dataset.route;
   document.title = detail ? detail.name + ' | ' + game.name + ' | Reel Shelf' : '最新動画 | Reel Shelf';
-  const grouped = mode === '#games' || mode === '#series';
+  const byCharacter = mode === '#characters';
+  const grouped = mode === '#games' || mode === '#series' || byCharacter;
   const series = mode === '#series' && ['video', 'short'].includes(activeType);
   for (const button of $('#types').children) {
     button.setAttribute('aria-pressed', button.dataset.type === activeType);
@@ -338,7 +371,7 @@ function render() {
   mark('#filters', feed.indexOf(game) + 1);
   mark('#views', Number(listView));
   $('#views').hidden = grouped;
-  results.className = detail ? 'detail-grid' : series ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
+  results.className = detail ? 'detail-grid' : series || byCharacter ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();
   upcoming.disconnect();
   if (!loaded.has(activeType)) {
@@ -350,8 +383,9 @@ function render() {
     return;
   }
   const groups = feed.filter(c => !game || game === c).map(c => {
-    const filtered = c.videos.filter(v => v.type === activeType && (!detail || v.series === detail.name))
-      .filter(v => normalize([c.name, c.handle, v.title, v.series].join(' ')).includes(query));
+    const filtered = c.videos.filter(v => v.type === activeType && (!detail ||
+      (byCharacter ? characterNames(v).includes(detail.name) : (v.series || 'その他') === detail.name)))
+      .filter(v => normalize([c.name, c.handle, v.title, v.series, ...(byCharacter ? characterNames(v) : [])].join(' ')).includes(query));
     const items = (mode === '#latest' ? filtered.slice(0,1) : filtered)
       .map(video => ({video, channel:c}));
     return {c, items};
@@ -361,8 +395,11 @@ function render() {
     grid(order.value === 'old' ? [...matches].reverse() : matches);
     if (panel.dataset.route !== location.hash) {
       panel.dataset.route = location.hash;
-      showSeriesTabs();
+      showDetailTabs();
     }
+    $('#detail h2 small').textContent = matches.length + ' 本';
+  } else if (byCharacter) {
+    results.replaceChildren(...groups.map(characterGroup));
   } else if (series) {
     results.replaceChildren(...groups.map(seriesGroup));
   } else if (grouped) {
@@ -387,7 +424,9 @@ async function init() {
     gameButton(c);
   });
   [...$('#tabs').children].forEach((button,i) => button.onclick = () => {
-    location.hash = modes[i];
+    if (location.hash === modes[i]) return;
+    history.pushState(null, '', modes[i] || location.pathname + location.search);
+    navigate();
   });
   [...$('#views').children].forEach((button,i) => button.onclick = () => {
     listView = i === 1;

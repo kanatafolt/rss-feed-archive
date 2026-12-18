@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from series import category
+from characters import characters
 
 NAMES = {
     "@Genshin_JP": "原神",
@@ -115,6 +116,7 @@ def videos(handle):
     for video in current + past:
         kind = video.get("video_type", "unknown")
         item = dict(id=video["video_id"], title=video["title"], type=kind,
+                    characters=characters(handle, video["video_id"], video["title"]),
                     series=category(handle, kind, video["title"]),
                     date=video.get("published"))
         if video.get("published_day"):

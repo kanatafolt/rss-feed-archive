@@ -149,3 +149,15 @@ html {scrollbar-gutter:stable}
  .series-heading h2 {font-size:15px}
  .series-heading .badge {display:none}
 }
+
+.series-heading small {margin-left:9px;font-size:12px;white-space:nowrap;color:#686d81;font-weight:normal}
+#mini-tabs.characters {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:8px}
+.character-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(184px,48%),1fr));gap:8px}
+.character-list a {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:11px 13px;border-radius:11px;background:white;border:1px solid #e1e3ef;font-weight:bold;overflow-wrap:anywhere}
+.character-list .unassigned {background:transparent;border-style:dashed;color:#686d81}
+.character-list a:is(:hover,:focus-visible) {color:var(--accent);border-color:currentColor}
+@media(max-width:500px){
+ .character-list a {font-size:13px;padding:10px 8px}
+ #tabs button {white-space:nowrap}
+ #tabs {gap:clamp(5px,2vw,10px);font-size:clamp(10px,3vw,12px)}
+}
