@@ -5,6 +5,7 @@
 <title>最新動画 | Reel Shelf</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="style.css">
+<script defer src="editor.js"></script>
 <script defer src="app.js"></script>
 <header><div class="wrap">
   <a class="logo" href="./"><img src="favicon.svg" width="40" height="40" alt="">Reel Shelf</a>
@@ -26,6 +27,7 @@
   </div>
   <div class="tools">
     <div id="types" role="group" aria-label="表示する動画の種類"></div>
+    <button id="edit" hidden>編集モード</button>
     <div id="views">
       <button aria-label="グリッド表示" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
       <button aria-label="リスト表示" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
@@ -53,4 +55,41 @@
     <div class="info"><b></b><h2><span class="recent" hidden>新着</span><a class="video" target="_blank" rel="noopener"></a></h2><time></time></div>
   </div>
 </template>
+<dialog id="editor" aria-labelledby="editor-title">
+  <div class="edit-line"><h3 id="editor-title"></h3><button id="dismiss">閉じる</button></div>
+  <div class="edit-line">
+    <select id="edit-game" aria-label="ゲーム"></select>
+    <button id="create">＋ 新規作成</button>
+  </div>
+  <div class="edit-line">
+    <select id="edit-list" aria-label="リスト"></select>
+    <button id="rename">名前変更</button><button id="remove">削除</button>
+  </div>
+  <div class="edit-line" id="position">
+    <span>表示順</span><button id="up">↑ 上へ</button><button id="down">↓ 下へ</button>
+    <select id="rank" aria-label="表示位置"></select>
+  </div>
+  <div id="guide"></div>
+  <div class="edit-line">
+    <input id="find" type="search" aria-label="動画を絞り込む" placeholder="タイトル・動画IDを検索">
+    <select id="scope" aria-label="絞り込み">
+      <option value="all">全動画</option><option value="in">登録済み</option>
+      <option value="none">未分類</option><option value="manual">手動指定</option>
+    </select>
+  </div>
+  <div id="entries"></div>
+  <div class="edit-line">
+    <output id="changes"></output>
+    <button id="undo">元に戻す</button>
+    <button id="publish">GitHubに保存</button>
+  </div>
+</dialog>
+<dialog id="auth" aria-labelledby="save-title">
+  <h3 id="save-title">変更を公開</h3>
+  <div>kanatafolt/rss-feed-archive の main にある catalog.json を更新します。公開まで数分かかる場合があります。</div>
+  <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Fine-grained token を作成</a>し、対象をこのリポジトリだけに限定して Contents の Read and write を許可してください。トークンは保存しません。</p>
+  <input id="token" type="password" autocomplete="off" aria-label="GitHubトークン" placeholder="github_pat_…">
+  <output id="save-status" aria-live="polite"></output>
+  <div class="edit-line"><button id="cancel">キャンセル</button><button id="commit">保存して公開</button></div>
+</dialog>
 </html>

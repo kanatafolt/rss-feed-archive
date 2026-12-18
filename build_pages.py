@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from catalog import complete_catalog
 from series import category
 from characters import characters
 
@@ -138,7 +139,7 @@ def version_assets(site):
     """Invalidate browser caches when a script or stylesheet changes."""
     index = site / "index.html"
     html = index.read_text(encoding="utf-8")
-    for asset in ("app.js", "style.css"):
+    for asset in ("app.js", "editor.js", "style.css"):
         digest = hashlib.sha256((site / asset).read_bytes()).hexdigest()[:16]
         html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
     index.write_text(html, encoding="utf-8")
@@ -148,6 +149,12 @@ if __name__ == "__main__":
     with open("channels.csv", encoding="utf-8-sig") as source:
         handles = [row["handle"].strip() for row in csv.DictReader(source)]
     feed = [dict(handle=h, name=NAMES.get(h, h), videos=videos(h)) for h in handles]
+    raw = Path("catalog.json").read_bytes()
+    sha = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+    catalog = complete_catalog(feed, json.loads(raw))
+    for channel in feed:
+        channel["tables"] = catalog[channel["handle"]]
+        channel["catalogSha"] = sha
     shutil.copytree("web", "_site", dirs_exist_ok=True)
     version_assets(Path("_site"))
     # Fetch other formats only when the visitor switches to them.

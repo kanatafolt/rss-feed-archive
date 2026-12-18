@@ -23,6 +23,7 @@ async function loadType(type) {
     if (!response.ok) throw Error(response.status);
     const groups = await response.json();
     for (const c of feed) c.videos.push(...(groups[c.handle] || []));
+    applyCatalog();
     loaded.add(type);
     if (type === activeType) render();
   } catch (error) {
@@ -204,26 +205,44 @@ function characterNames(video) {
   return video.characters?.length ? video.characters : ['未分類'];
 }
 
-function characterCounts(videos) {
-  const counts = new Map();
-  for (const video of videos) {
-    for (const name of characterNames(video)) counts.set(name, (counts.get(name) || 0) + 1);
+// The source key stays stable when a display name changes. A null name
+// suppresses an automatic list even when the next archive adds matching videos.
+function assignments(table, video, characters) {
+  const automatic = characters ? video.original.characters : [video.original.series];
+  const ids = Object.hasOwn(table.overrides, video.id) ? table.overrides[video.id] : automatic;
+  const active = ids.filter(id => table.lists.some(([key, name]) => key === id && name));
+  return active.length || characters ? active : ['その他'];
+}
+
+function applyCatalog() {
+  for (const channel of feed) {
+    if (!channel.tables) continue;
+    const maps = Object.fromEntries(Object.entries(channel.tables).map(([key, t]) => [key, new Map(t.lists)]));
+    for (const v of channel.videos) {
+      v.original ??= {series:v.series, characters:v.characters || []};
+      v.characters = assignments(channel.tables.characters, v, true).map(id => maps.characters.get(id));
+      if (maps[v.type]) v.series = maps[v.type].get(assignments(channel.tables[v.type], v, false)[0]);
+    }
   }
-  return [...counts].sort(([a], [b]) =>
-    Number(a === '未分類') - Number(b === '未分類') || a.localeCompare(b, 'ja'));
+}
+
+function listNames(channel, byCharacter, present) {
+  // Feed order is newest first. The first occurrence is each character's latest post.
+  if (byCharacter) return [...present].sort((a,b) => Number(a === '未分類') - Number(b === '未分類'));
+  const rows = channel.tables?.[activeType]?.lists;
+  return rows ? rows.map(([, name]) => name).filter(name => present.has(name)) : [...present];
 }
 
 function showDetailTabs() {
   const {channel, name, mode} = detail;
   const videos = channel.videos.filter(v => v.type === activeType);
   const byCharacter = mode === '#characters';
-  const names = byCharacter ? characterCounts(videos).map(([key]) => key)
-    : seriesNames(videos.map(v => v.series || 'その他'));
+  const names = listNames(channel, byCharacter, new Set(videos.flatMap(v =>
+    byCharacter ? characterNames(v) : [v.series || 'その他'])));
   const label = byCharacter ? 'キャラ' : 'シリーズ';
   $('.back').href = mode;
   $('.back').textContent = '‹ ' + label + '一覧に戻る';
   const tabs = $('#mini-tabs');
-  tabs.classList.toggle('characters', byCharacter);
   tabs.setAttribute('aria-label', label + '選択');
   const left = tabs.scrollLeft;
   tabs.replaceChildren();
@@ -245,29 +264,7 @@ function showDetailTabs() {
   $('#detail h2').replaceChildren(badge(channel), title);
 }
 
-function characterGroup({c, items}) {
-  const group = document.createElement('div');
-  group.className = 'collection';
-  const links = document.createElement('div');
-  links.className = 'character-list';
-  for (const [name, count] of characterCounts(items.map(item => item.video))) {
-    const link = document.createElement('a');
-    link.href = groupURL('#characters', c, name);
-    const total = document.createElement('small');
-    total.textContent = count + ' 本';
-    link.append(name, total);
-    if (name === '未分類') link.className = 'unassigned';
-    links.append(link);
-  }
-  group.append(gameTitle(c), links);
-  return group;
-}
-
-function seriesNames(names) {
-  return [...new Set(names)].sort((a,b) => Number(a === 'その他') - Number(b === 'その他'));
-}
-
-function shelf(c, items, seriesName) {
+function shelf(c, items, seriesName, mode) {
   const group = document.createElement('article');
   const title = seriesName ? document.createElement('h3') : gameTitle(c);
   const label = seriesName ? c.name + '・' + seriesName : c.name;
@@ -306,7 +303,7 @@ function shelf(c, items, seriesName) {
   if (seriesName) {
     const link = document.createElement('a');
     link.className = 'series-link';
-    link.href = groupURL('#series', c, seriesName);
+    link.href = groupURL(mode, c, seriesName);
     const count = document.createElement('small');
     count.textContent = items.length + ' 本';
     link.append(seriesName, count);
@@ -338,18 +335,21 @@ function updateRecent() {
   }
 }
 
-function seriesGroup({c, items}) {
+function collection({c, items}, mode) {
+  const byCharacter = mode === '#characters';
   const group = document.createElement('div');
   group.className = 'collection';
   group.append(gameTitle(c));
   const categories = new Map();
   for (const item of items) {
-    const name = item.video.series || 'その他';
-    if (!categories.has(name)) categories.set(name, []);
-    categories.get(name).push(item);
+    for (const name of byCharacter ? characterNames(item.video) : [item.video.series || 'その他']) {
+      if (!categories.has(name)) categories.set(name, []);
+      categories.get(name).push(item);
+    }
   }
-  const names = seriesNames(categories.keys());
-  for (const name of names) group.append(shelf(c, categories.get(name), name));
+  for (const name of listNames(c, byCharacter, new Set(categories.keys()))) {
+    group.append(shelf(c, categories.get(name), name, mode));
+  }
   return group;
 }
 
@@ -371,6 +371,8 @@ function render() {
   mark('#filters', feed.indexOf(game) + 1);
   mark('#views', Number(listView));
   $('#views').hidden = grouped;
+  $('#edit').hidden = !(series || byCharacter) || !loaded.has(activeType) || !feed[0]?.tables;
+  $('#edit').onclick = () => openEditor(game || feed[0], byCharacter, detail?.name);
   results.className = detail ? 'detail-grid' : series || byCharacter ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();
   upcoming.disconnect();
@@ -398,10 +400,8 @@ function render() {
       showDetailTabs();
     }
     $('#detail h2 small').textContent = matches.length + ' 本';
-  } else if (byCharacter) {
-    results.replaceChildren(...groups.map(characterGroup));
-  } else if (series) {
-    results.replaceChildren(...groups.map(seriesGroup));
+  } else if (series || byCharacter) {
+    results.replaceChildren(...groups.map(group => collection(group, mode)));
   } else if (grouped) {
     results.replaceChildren(...groups.map(({c, items}) => shelf(c, items)));
   } else {
@@ -417,6 +417,7 @@ async function init() {
   const response = await fetch('feed.json');
   if (!response.ok) throw Error(response.status);
   feed = await response.json();
+  applyCatalog();
   setupTypes();
   gameButton(null);
   feed.forEach((c,i) => {
