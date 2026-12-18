@@ -52,6 +52,32 @@ class DiscoveryTests(unittest.TestCase):
         rows.append(video("例外 キャラクターPV「例」", vid="manual"))
         self.assertFalse(discover("@Houkaistarrail_jp", rows, table))
 
+    def test_forms_across_all_channels(self):
+        formats = {
+            "@Genshin_JP": "【原神】キャラクタートレーラー {}（CV：例）",
+            "@Houkaistarrail_jp": "【崩壊：スターレイル】{} キャラクターPV「例」",
+            "@ZZZ_JP": "{} エキシビション「例」",
+            "@arknightsendfieldJP": "オペレーターファイル [全角★{}：例]",
+            "@NevernesstoEvernessJP": "【NTE】{} キャラPV｜例",
+            "@AzurPromilia_JP": "【アズールプロミリア】キャラクターPV {}",
+            "@SilverPalace_JA": "『白銀の城』キャラクターPV |「{}」：例",
+            "@ChaosZeroNightmare_JP": "【カオスゼロナイトメア】「{}」キャラクターPV",
+        }
+        for handle, fmt in formats.items():
+            for name in ("春・登録名", "別名－夏", "冬 — 登録名", "秋★登録名☆冬", "新／登録名", "登録名．祭"):
+                with self.subTest(handle=handle, name=name):
+                    title = fmt.format(name)
+                    self.assertIsNotNone(pv_name(handle, title))
+                    table = {"lists": [["id", "登録名"]], "overrides": {},
+                             "conditions": {"id": {"terms": ["別名"]}}}
+                    self.assertFalse(discover(handle, [video(title)], table))
+
+    def test_full_name_and_word_boundaries(self):
+        table = {"lists": [["a", "リネ"], ["b", "ルアン・メェイ"]], "overrides": {}}
+        titles = ["夏・ルアン・メェイ", "リネット・夏", "ミ・フ", "Dr.レイシオ"]
+        rows = [video(n + " エキシビション「例」", vid=str(i)) for i, n in enumerate(titles)]
+        self.assertEqual([name for _, name in discover("@ZZZ_JP", rows, table)], titles[1:])
+
     def test_archive_to_page(self):
         handle = "@ZZZ_JP"
         with tempfile.TemporaryDirectory() as directory:

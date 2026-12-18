@@ -21,7 +21,10 @@ PATTERNS = {
 
 # Non-solo releases, item showcases and compilations are not character names.
 EXCLUDED = {"群像", "音動機", "妄想エンジェル", "総集編", "まとめ", "全員", "その他", "未分類"}
-NAME = re.compile(r"[一-龥々ぁ-ゖァ-ヺーA-Za-z0-9]+(?:[・.★][一-龥々ぁ-ゖァ-ヺーA-Za-z0-9]+)*")
+WORD = r"[一-龥々ぁ-ゖァ-ヺーA-Za-z0-9]+"
+# Keep the kana length mark ー inside words. Ampersands indicate joint PVs.
+SEPARATOR = re.compile(r"[・·.★☆:‐‑–—―~〜/_-]")
+NAME = re.compile(rf"{WORD}(?:{SEPARATOR.pattern}{WORD})*")
 
 
 def pv_name(handle, title):
@@ -34,6 +37,7 @@ def pv_name(handle, title):
     name = match[1].strip()
     if name.startswith("「") and name.endswith("」"):
         name = name[1:-1].strip()
+    name = re.sub(rf"\s*({SEPARATOR.pattern})\s*", r"\1", name)
     if name in EXCLUDED or len(name) > 40 or name.isdecimal() or not NAME.fullmatch(name):
         return None
     return name
@@ -51,6 +55,16 @@ def known_names(handle, table):
     return {normalize(n) for n in names}
 
 
+def is_known_form(name, known):
+    value = re.sub(r"lv\.\d+$", "", normalize(name))
+    # Try complete segments, including contiguous groups for names such as
+    # ルアン・メェイ in 夏・ルアン・メェイ. Never match a partial word.
+    cuts = [m.start() for m in SEPARATOR.finditer(value)]
+    starts = [0] + [i + 1 for i in cuts]
+    ends = cuts + [len(value)]
+    return any(value[start:end] in known for start in starts for end in ends if start < end)
+
+
 def discover(handle, records, table):
     known = known_names(handle, table)
     added = []
@@ -61,13 +75,8 @@ def discover(handle, records, table):
         if not name or video["video_id"] in table["overrides"]:
             continue
         value = normalize(name)
-        if value in known:
+        if value in known or is_known_form(name, known):
             continue
-        if handle in ("@Houkaistarrail_jp", "@ZZZ_JP"):
-            # Forms such as 丹恒・飲月, マダム・ヘルタ and 銀狼LV.999.
-            parts = re.sub(r"lv\.\d+$", "", value).split("・")
-            if any(part in known for part in parts):
-                continue
         # Stable original name survives a display rename or deletion. Keep
         # the PV ID so subsequent scans cannot recreate edited entries.
         if video["video_id"] in table.get("pvSources", {}):
