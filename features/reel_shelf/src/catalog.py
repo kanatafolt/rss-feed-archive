@@ -78,9 +78,12 @@ def classify_channel(channel):
     """Reapply edited rules to the whole archive. Manual IDs still win."""
     definitions = channel["rules"]
     for kind, table in channel["tables"].items():
-        if not table.get("conditions"):
+        # Deleted series retain their keys to prevent re-creation, but cannot
+        # claim a title before a later rule (including a new custom series).
+        deleted = {key for key, name in table["lists"] if name is None} if kind != "characters" else set()
+        if not table.get("conditions") and not deleted:
             continue
-        rules = list(effective_rules(table, definitions[kind]))
+        rules = [rule for rule in effective_rules(table, definitions[kind]) if rule[0] not in deleted]
         if kind == "characters":
             aliases = {term: key for key, terms, _ in rules for term in terms}
             regex = alias_pattern(aliases)

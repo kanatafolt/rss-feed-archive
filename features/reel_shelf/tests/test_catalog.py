@@ -70,3 +70,21 @@ class RuleTests(unittest.TestCase):
                          ["リネット", "custom"])
         self.assertEqual(self.classify("空の巡回者")["characters"], [])
         self.assertEqual(self.classify("新キャラエピソード", "live")["characters"], ["custom"])
+
+    def test_deleted_series_cannot_capture_custom_terms(self):
+        table = self.tables["video"]
+        rows = table["lists"]
+        rows.append(["custom", "キャスト企画"])
+        table["conditions"] = {"custom": {"terms": ["テイワット放送局", "原神キャストゲーム部"]},
+                               "原神キャストゲーム部": {"terms": ["原神キャストゲーム部"]}}
+        for row in rows:
+            if row[0] in ("テイワット放送局", "原神キャストゲーム部"):
+                row[1] = None
+        for title in table["conditions"]["custom"]["terms"]:
+            self.assertEqual(self.classify(title)["series"], "custom")
+
+    def test_delete_without_editing_conditions(self):
+        table = self.tables["video"]
+        next(row for row in table["lists"] if row[0] == "エピソード")[1] = None
+        self.assertEqual(self.classify("エピソード ショートアニメ")["series"], "ショートアニメ")
+        self.assertEqual(self.classify("エピソード")["series"], "その他")

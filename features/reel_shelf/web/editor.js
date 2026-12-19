@@ -3,6 +3,9 @@
 function compileRules(defaults, table, characters) {
   const changes = table.conditions || {};
   const ids = new Set([...Object.keys(defaults), ...Object.keys(changes)]);
+  if (!characters) {
+    for (const [id, name] of table.lists) if (name === null) ids.delete(id);
+  }
   const rules = Array.from(ids, id => {
     const base = defaults[id];
     const edit = changes[id] || base;
@@ -188,7 +191,7 @@ function openEditor(initial, characters, initialName) {
   }
 
   function recount() {
-    match = definitions && table.conditions ? compileRules(definitions, table, characters) : null;
+    match = definitions && (!characters || table.conditions) ? compileRules(definitions, table, characters) : null;
     counts = new Map();
     for (const v of videos) {
       for (const k of effective(v)) counts.set(k, (counts.get(k) || 0) + 1);
@@ -351,8 +354,8 @@ function openEditor(initial, characters, initialName) {
       remove.className = 'delete-rule';
       remove.textContent = '削除';
       remove.onclick = () => {
-        const message = characters ? '全種別からこのキャラの登録を外します。' : '登録動画は「その他」に移動します。';
-        if (!confirm('「' + visible[index][1] + '」を削除しますか？ ' + message)) return;
+        const message = characters ? '全種別からこのキャラの登録を外します。' : '自動分類の動画は残りの条件で再判定し、一致しない動画は「その他」に移動します。';
+        if (!confirm('「' + (visible[index][1] || name || '名称未設定') + '」を削除しますか？ ' + message)) return;
         record();
         visible[index][1] = null;
         refresh(list.value, true);
@@ -416,7 +419,10 @@ function openEditor(initial, characters, initialName) {
       $('#commit').disabled = $('#cancel').disabled = false;
     }
     for (const c of feed) {
-      if (JSON.stringify(c.tables[key].conditions) !== JSON.stringify(draft[c.handle][key].conditions)) {
+      const before = c.tables[key], after = draft[c.handle][key];
+      const deleted = !characters && after.lists.some(([id,n]) =>
+        n === null && before.lists.some(([k,old]) => k === id && old !== null));
+      if (deleted || JSON.stringify(before.conditions) !== JSON.stringify(after.conditions)) {
         c.editedKinds ??= new Set();
         c.editedKinds.add(key);
       }
