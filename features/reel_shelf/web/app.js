@@ -64,6 +64,15 @@ function channelLink({name, handle}) {
   return link;
 }
 
+function formatDuration(seconds) {
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return '--:--';
+  const pad = n => String(n).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const prefix = hours ? hours + ':' + pad(minutes) : minutes;
+  return prefix + ':' + pad(seconds % 60);
+}
+
 function card({channel, video}) {
   const {name, color} = channel;
   const tile = $('template').content.firstElementChild.cloneNode(true);
@@ -72,6 +81,7 @@ function card({channel, video}) {
   watch.href = 'https://www.youtube.com/watch?v=' + id;
   tile.style.setProperty('--color', color);
   tile.querySelector('strong').textContent = name;
+  tile.querySelector('.duration').textContent = formatDuration(video.duration);
   const image = tile.querySelector('img');
   image.onerror = () => image.remove();
   image.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';

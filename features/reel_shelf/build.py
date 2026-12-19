@@ -100,6 +100,8 @@ def videos(handle):
             if recent and recent.get("published"):
                 continue
             if recent:
+                if recent.get("duration_seconds"):
+                    row["duration_seconds"] = recent["duration_seconds"]
                 # Keep the historical date or playlist position during RSS outages.
                 current.pop(row["video_id"])
                 row["title"] = recent.get("title") or row["title"]
@@ -115,6 +117,8 @@ def videos(handle):
                     characters=characters(handle, video["video_id"], video["title"]),
                     series=category(handle, kind, video["title"]),
                     date=video.get("published"))
+        if video.get("duration_seconds"):
+            item["duration"] = video["duration_seconds"]
         if video.get("published_day"):
             item["day"] = video["published_day"]
         records.append(item)

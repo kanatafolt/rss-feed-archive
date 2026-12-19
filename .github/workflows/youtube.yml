@@ -9,6 +9,7 @@ on:
       - features/reel_shelf/src/archive.py
       - features/reel_shelf/src/classify.py
       - features/reel_shelf/src/published.py
+      - features/reel_shelf/src/duration.py
       - features/reel_shelf/src/discover.py
       - features/reel_shelf/src/paths.py
   schedule:
@@ -41,7 +42,7 @@ jobs:
         env:
           REFRESH_PREVIEWS: ${{ inputs.refresh_previews || contains(github.event.head_commit.message, '[refresh previews]') }}
         run: python -m features.reel_shelf.src.archive
-      - name: Classify videos and resolve estimated publication times
+      - name: Classify videos and retrieve publication times and durations
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
         timeout-minutes: 8
         run: python -m features.reel_shelf.src.classify
