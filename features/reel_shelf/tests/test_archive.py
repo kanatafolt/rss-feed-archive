@@ -55,6 +55,23 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(record["published"], dated["published"])
             self.assertNotIn("published_estimated", record)
 
+    @patch("features.reel_shelf.src.archive.read_feed")
+    def test_revised_publication_time_keeps_metadata(self, feed):
+        video = {"video_id": "abc", "title": "動画", "published": "2026-01-01T00:00:00Z"}
+        revised = dict(video, published="2026-01-02T03:00:00Z")
+        feed.side_effect = [[video], [revised], [dict(video, published=None)]]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            channel = "UC" + "b" * 22
+            (directory / "@test.txt").write_text(channel)
+            path = directory / f"{channel}.jsonl"
+            archive.collect("@test", directory)
+            before = dict(json.loads(path.read_text()), video_type="video")
+            path.write_text(json.dumps(before))
+            for _ in range(2):
+                self.assertEqual(archive.collect("@test", directory), 0)
+                self.assertEqual(json.loads(path.read_text()), dict(before, published=revised["published"]))
+
     @patch("features.reel_shelf.src.archive.read_feed", return_value=[{"video_id": "abc", "published": None}])
     @patch("features.reel_shelf.src.archive.datetime")
     def test_first_seen_is_never_a_publication_date(self, clock, feed):

@@ -215,18 +215,18 @@ def collect(handle, directory):
             if snippet and not previous.get("description_preview"):
                 previous["description_preview"] = snippet
                 changed = True
-            item = {**item, "title": title,
-                    "description_preview": previous.get("description_preview")}
-        if previous and (not item.get("published") or
-                         (previous.get("published") and not previous.get("published_estimated"))):
+            # Premiere dates may change after the first RSS appearance.
+            stamp = publication_time(item.get("published"))
+            old = publication_time(previous.get("published"))
+            if stamp and (not old or previous.get("published_estimated") or
+                          datetime.fromisoformat(old) != datetime.fromisoformat(stamp)):
+                previous["published"] = stamp
+                previous.pop("published_estimated", None)
+                changed = True
             continue
         # A newly encountered ID can be an upload from months ago.
         if not item.get("published"):
             item = {**item, "published": None, "first_seen_at": seen_at}
-        elif previous and previous.get("first_seen_at"):
-            item = {**item, "first_seen_at": previous["first_seen_at"]}
-        if previous and "video_type" in previous:
-            item["video_type"] = previous["video_type"]
         records[vid] = {**item, "channel_id": channel,
                         "url": f"https://www.youtube.com/watch?v={vid}"}
         changed = True
