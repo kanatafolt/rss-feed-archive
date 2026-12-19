@@ -16,7 +16,13 @@
     <input type="search" aria-label="動画・チャンネルを検索" placeholder="動画・チャンネルを検索"></label>
 </div></header>
 <main class="wrap">
-  <div class="heading"><h1>最新動画</h1></div>
+  <div class="heading">
+    <h1>最新動画</h1>
+    <span id="sync-note" aria-live="polite"></span>
+    <button id="sync" title="公開データの更新を確認">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>更新
+    </button>
+  </div>
   <nav id="filters" aria-label="ゲーム選択"></nav>
   <div class="bar">
     <div id="tabs">

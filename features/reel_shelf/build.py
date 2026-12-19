@@ -170,3 +170,8 @@ def build(site, *, online=False):
     if online:
         from .src.channel_icons import add_icons
         add_icons(site)
+
+    # Icons can rewrite feed.json, so fingerprint the final published files.
+    revisions = {name: hashlib.sha256((site / f"{name}.json").read_bytes()).hexdigest()[:16]
+                 for name in ("feed", "short", "live")}
+    (site / "versions.json").write_text(json.dumps(dict(revisions, catalog=sha)), encoding="utf-8")

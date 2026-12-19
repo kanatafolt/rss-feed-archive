@@ -19,9 +19,7 @@ async function loadType(type) {
   if (loading.has(type)) return;
   loading.add(type);
   try {
-    const response = await fetch(type + '.json');
-    if (!response.ok) throw Error(response.status);
-    const groups = await response.json();
+    const groups = await readData(type, versions);
     for (const c of feed) c.videos.push(...(groups[c.handle] || []));
     applyCatalog();
     loaded.add(type);
@@ -466,17 +464,129 @@ function render() {
   statusLine.textContent = matches.length ? '' : '該当する動画がありません。';
 }
 
-async function init() {
-  const response = await fetch('feed.json');
+const syncButton = $('#sync');
+const note = $('#sync-note');
+let versions, lastCheck = 0, noteTimer;
+
+async function jsonFile(url, options) {
+  const response = await fetch(url, options);
   if (!response.ok) throw Error(response.status);
-  feed = await response.json();
+  return response.json();
+}
+
+async function readVersions() {
+  // Only the tiny index bypasses both browser and Pages edge caches.
+  const data = await jsonFile('versions.json?t=' + Date.now(), {cache:'no-store'});
+  if (!['feed','short','live'].every(key => /^[a-f0-9]{16}$/.test(data[key]))) throw Error('Invalid versions');
+  return data;
+}
+
+function readData(key, revision) {
+  return revision ? jsonFile(key + '.json?v=' + revision[key])
+                  : jsonFile(key + '.json', {cache:'no-store'});
+}
+
+function installFeed(data) {
+  const previous = selected;
+  feed = data;
   applyCatalog();
+  selected = feed.find(c => c.handle === previous?.handle) || null;
+  if (detail) {
+    const channel = feed.find(c => c.handle === detail.channel.handle);
+    const key = detail.mode === '#characters' ? 'characters' : activeType;
+    const id = detail.channel.tables[key]?.lists.find(([,n]) => n === detail.name)?.[0];
+    const name = id ? channel?.tables[key]?.lists.find(([k]) => k === id)?.[1] : detail.name;
+    if (!channel || !name) exitDetail();
+    else {
+      detail = {channel, name, mode:detail.mode};
+      history.replaceState(null, '', groupURL(detail.mode, channel, name));
+    }
+    delete $('#detail').dataset.route;
+  }
+  $('#filters').replaceChildren();
+  $('#types').replaceChildren();
   setupTypes();
   gameButton(null);
   feed.forEach((c,i) => {
     c.color = colors[i % colors.length];
     gameButton(c);
   });
+}
+
+function announce(message) {
+  clearTimeout(noteTimer);
+  note.textContent = message;
+  noteTimer = setTimeout(() => { note.textContent = ''; }, 5000);
+}
+
+async function checkUpdates(manual = false) {
+  if (syncButton.disabled || $('#editor').open) return;
+  if (!manual && Date.now() - lastCheck < 60000) return;
+  if (loading.size) return announce('読み込み中です');
+  lastCheck = Date.now();
+  syncButton.disabled = true;
+  const sha = feed[0].catalogSha;
+  const types = ['short','live'].filter(k => loaded.has(k));
+  try {
+    const next = await readVersions();
+    // A save is visible in this tab before the Pages deployment finishes.
+    if (versions && versions.catalog !== sha && next.catalog === versions.catalog) {
+      return announce('公開待ちです');
+    }
+    const changed = key => next[key] !== versions?.[key];
+    const extra = types.filter(changed);
+    if (!changed('feed') && !extra.length) {
+      versions = next;
+      if (manual) announce('最新版です');
+      return;
+    }
+    const [data, ...groups] = await Promise.all([
+      changed('feed') ? readData('feed', next) : null,
+      ...extra.map(k => readData(k, next))
+    ]);
+    if (data && data[0].catalogSha !== next.catalog) throw Error('Publication in progress');
+    if ($('#editor').open || feed[0].catalogSha !== sha || loading.size ||
+        ['short','live'].some(k => loaded.has(k) !== types.includes(k))) return;
+    const old = new Map(feed.map(c => [c.handle,c]));
+    const updated = data || feed.map(c => ({...c, videos:c.videos.filter(v => !types.includes(v.type))}));
+    for (const c of updated) {
+      for (const k of types) {
+        const items = changed(k) ? groups[extra.indexOf(k)][c.handle]
+                                 : old.get(c.handle)?.videos.filter(v => v.type === k);
+        c.videos.push(...(items || []));
+      }
+    }
+    installFeed(updated);
+    versions = next;
+    render();
+    announce('更新しました');
+  } catch (error) {
+    console.warn(error);
+    announce('更新確認に失敗');
+  } finally {
+    syncButton.disabled = false;
+  }
+}
+
+async function init() {
+  syncButton.disabled = true;
+  try {
+    versions = await readVersions();
+    const data = await readData('feed', versions);
+    if (data[0].catalogSha !== versions.catalog) throw Error('Publication in progress');
+    installFeed(data);
+  } catch (error) {
+    console.warn(error);
+    versions = null;
+    installFeed(await readData('feed', null));
+  }
+  lastCheck = Date.now();
+  syncButton.disabled = false;
+  syncButton.onclick = () => checkUpdates(true);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkUpdates();
+  });
+  window.addEventListener('pageshow', e => { if (e.persisted) checkUpdates(); });
   [...$('#tabs').children].forEach((button,i) => button.onclick = () => {
     if (location.hash === modes[i]) return;
     history.pushState(null, '', modes[i] || location.pathname + location.search);
@@ -494,5 +604,7 @@ async function init() {
 }
 init().catch(error => {
   console.error(error);
-  statusLine.textContent = '動画一覧を読み込めませんでした。ページを再読み込みしてください。';
+  syncButton.disabled = false;
+  syncButton.onclick = () => location.reload();
+  statusLine.textContent = '動画一覧を読み込めませんでした。「更新」で再試行してください。';
 });

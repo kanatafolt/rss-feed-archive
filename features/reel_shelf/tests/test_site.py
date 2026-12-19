@@ -36,3 +36,8 @@ class SiteTests(unittest.TestCase):
             feed = json.loads((reel / "feed.json").read_text())
             self.assertEqual([c["handle"] for c in feed], [h for h, _ in channel_rows()])
             self.assertTrue(all(c["catalogSha"] == sha for c in feed))
+            versions = json.loads((reel / "versions.json").read_text())
+            self.assertEqual(versions["catalog"], sha)
+            for key in ("feed", "short", "live"):
+                digest = hashlib.sha256((reel / f"{key}.json").read_bytes()).hexdigest()[:16]
+                self.assertEqual(versions[key], digest)

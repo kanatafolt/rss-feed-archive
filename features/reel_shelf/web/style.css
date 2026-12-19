@@ -13,6 +13,11 @@ input,button,select {font:inherit;color:inherit;background:none;border:none;min-
 input {width:100%;height:41px;outline:none}
 button,select {cursor:pointer}
 .heading {margin:42px 0 24px;gap:16px}
+#sync {display:flex;gap:4px;font-size:13px;border:1px solid #dddfea;border-radius:18px;height:34px;padding:0 11px;flex:none}
+#sync:hover {background:#f0edff;border-color:#d8d0fd}
+#sync:disabled {opacity:.55;cursor:wait}
+#sync-note {margin-left:auto;color:#686c82;font-size:12px;text-align:right}
+.heading h1 {flex:none}
 h1 {margin:0;font-size:32px;letter-spacing:.03em}
 #count {font-weight:bold;font-size:13px;color:var(--accent);background:#ebe8ff;padding:6px 12px;border-radius:20px}
 .bar {gap:14px;border-bottom:1px solid #dddfea;padding-bottom:12px;margin-bottom:26px}
