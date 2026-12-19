@@ -78,10 +78,9 @@ function card({channel, video}) {
   tile.querySelector('b').append(channelLink(channel));
   watch.textContent = watch.title = video.title;
   const time = tile.querySelector('time');
-  if (video.date) {
+  if (video.date && !video.estimated) {
     time.dateTime = video.date;
-    time.textContent = format.format(new Date(video.date)).replaceAll('-', '.')
-      + (video.estimated ? '（推定）' : '');
+    time.textContent = format.format(new Date(video.date)).replaceAll('-', '.');
     tile.querySelector('.recent').hidden = !isRecent(Date.parse(video.date), Date.now());
   } else if (video.day) {
     time.dateTime = video.day;

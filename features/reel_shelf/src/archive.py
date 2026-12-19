@@ -107,6 +107,15 @@ def watch_preview(vid):
     return None
 
 
+def publication_time(raw):
+    if not raw or "T" not in raw:
+        return None
+    try:
+        return raw if datetime.fromisoformat(raw).tzinfo else None
+    except ValueError:
+        return None
+
+
 def read_feed(channel, handle):
     urls = [
         f"https://www.youtube.com/feeds/videos.xml?channel_id={channel}",
@@ -130,8 +139,9 @@ def read_feed(channel, handle):
     return [{"video_id": entry.findtext("yt:videoId", namespaces=NS),
              "title": entry.findtext("a:title", namespaces=NS),
              "description_preview": preview(entry.findtext("media:group/media:description", namespaces=NS)),
-             "published": entry.findtext("a:published", namespaces=NS)}
-            for entry in reversed(feed.findall("a:entry", NS))]
+             "published": publication_time(entry.findtext("a:published", namespaces=NS))}
+            for entry in reversed(feed.findall("a:entry", NS))
+            if entry.findtext("yt:channelId", namespaces=NS) in (None, channel, channel[2:])]
 
 
 def read_video_tab(channel):
@@ -172,7 +182,7 @@ def collect(handle, directory):
     new_ids = set()
     changed = False
     items = read_feed(channel, handle)
-    hour = datetime.now(UTC).strftime("%Y-%m-%dT%H:00:00+00:00")
+    seen_at = datetime.now(UTC).isoformat(timespec="seconds")
     if items is None:
         print(f"::warning::RSS unavailable for {channel}, using Videos tab")
         items = read_video_tab(channel)
@@ -207,11 +217,14 @@ def collect(handle, directory):
                 changed = True
             item = {**item, "title": title,
                     "description_preview": previous.get("description_preview")}
-        if previous and previous["published"]:
-            if not previous.get("published_estimated") or not item["published"]:
-                continue
-        if not item["published"]:
-            item = {**item, "published": hour, "published_estimated": True}
+        if previous and (not item.get("published") or
+                         (previous.get("published") and not previous.get("published_estimated"))):
+            continue
+        # A newly encountered ID can be an upload from months ago.
+        if not item.get("published"):
+            item = {**item, "published": None, "first_seen_at": seen_at}
+        elif previous and previous.get("first_seen_at"):
+            item = {**item, "first_seen_at": previous["first_seen_at"]}
         if previous and "video_type" in previous:
             item["video_type"] = previous["video_type"]
         records[vid] = {**item, "channel_id": channel,

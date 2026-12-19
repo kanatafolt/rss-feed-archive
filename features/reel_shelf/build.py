@@ -87,16 +87,26 @@ def videos(handle):
         lines = (root / f"{channel}.jsonl").read_text().splitlines()
     except FileNotFoundError:
         return []
-    current = [json.loads(line) for line in lines]
-    ids = {v["video_id"] for v in current}
+    current = {row["video_id"]: row for row in map(json.loads, lines)}
+    for row in current.values():
+        if row.get("published_estimated"):
+            row["published"] = None
     path = DATA / "history" / f"{channel}.jsonl"
     past = []
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
             row = json.loads(line)
-            if row["video_id"] not in ids:
-                past.append(row)
-                ids.add(row["video_id"])
+            recent = current.get(row["video_id"])
+            if recent and recent.get("published"):
+                continue
+            if recent:
+                # Keep the historical date or playlist position during RSS outages.
+                current.pop(row["video_id"])
+                row["title"] = recent.get("title") or row["title"]
+                if recent.get("video_type") in ("video", "short", "live"):
+                    row["video_type"] = recent["video_type"]
+            past.append(row)
+    current = list(current.values())
 
     records = []
     for video in current + past:
@@ -107,10 +117,10 @@ def videos(handle):
                     date=video.get("published"))
         if video.get("published_day"):
             item["day"] = video["published_day"]
-        if video.get("published_estimated"):
-            item["estimated"] = True
         records.append(item)
-    order = [datetime.fromisoformat(r["published"]).timestamp() for r in current]
+    # Keep undated uploads available without putting them at the top of the feed.
+    order = [datetime.fromisoformat(r["published"]).timestamp() if r.get("published") else 0
+             for r in current]
     order.extend(history_order(past))
     for item, period in zip(records[len(current):], period_labels(past)):
         if period:

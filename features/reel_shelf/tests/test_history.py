@@ -39,3 +39,29 @@ class HistoryTest(unittest.TestCase):
             self.assertTrue(all(v["series"] for v in records if v["type"] in ("video", "short")))
             order = [v["order"] for v in records]
             self.assertEqual(order, sorted(order, reverse=True))
+
+    def test_missing_or_estimated_current_does_not_shadow_history(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp, patch("features.reel_shelf.build.DATA", Path(tmp)):
+            root = Path(tmp)
+            channel = "UC" + "a" * 22
+            (root / "archive").mkdir()
+            (root / "history").mkdir()
+            (root / "archive/@test.txt").write_text(channel)
+            def save(folder, rows):
+                (root / folder / (channel + ".jsonl")).write_text("".join(
+                    json.dumps(dict(title="動画", video_type="video", **row)) + "\n" for row in rows))
+            save("archive", [
+                dict(video_id="a", published="2026-12-19T06:00:00Z", published_estimated=True),
+                dict(video_id="b", published=None), dict(video_id="c", published=None),
+                dict(video_id="d", published=None, first_seen_at="2026-12-19T06:15:00Z")])
+            save("history", [dict(video_id="a", published="2026-08-31T11:13:35Z"),
+                             dict(video_id="b"), dict(video_id="c", published_day="2026-05-06")])
+            a, b, c, d = videos("@test")
+            self.assertEqual(a["date"], "2026-08-31T11:13:35Z")
+            self.assertEqual(b["period"], "2026.05〜2026.08")
+            self.assertEqual(c["day"], "2026-05-06")
+            self.assertIsNone(d["date"])
+            self.assertEqual(d["order"], 0)

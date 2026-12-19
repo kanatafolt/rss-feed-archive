@@ -25,3 +25,21 @@ class PublicationTest(TestCase):
         self.assertEqual(rows, [dict(video_id="a", published="known"),
                                dict(video_id="b", published="exact")])
         self.assertEqual(resolve_estimates("UC1", rows), 0)
+
+    @patch("features.reel_shelf.src.published.playlist_dates")
+    def test_history_before_network(self, fetch):
+        from ..src.paths import DATA
+        channel = (DATA / "archive/@Asora_JP.txt").read_text().strip()
+        records = [dict(video_id="dIhcMLVNZ60", published=None)]
+        self.assertEqual(resolve_estimates(channel, records), 1)
+        self.assertEqual(records[0]["published"], "2026-05-07T03:00:40+00:00")
+        fetch.assert_not_called()
+
+    @patch("features.reel_shelf.src.published.playlist_dates")
+    def test_retry_when_unavailable(self, fetch):
+        records = [dict(video_id="abc", published=None, first_seen_at="2026-12-19T06:15:00Z")]
+        fetch.side_effect = [{}, {}, {"abc": "2026-12-19T03:59:59Z"}]
+        self.assertEqual(resolve_estimates("UCtest", records), 0)
+        self.assertIsNone(records[0]["published"])
+        self.assertEqual(resolve_estimates("UCtest", records), 1)
+        self.assertEqual(records[0]["published"], "2026-12-19T03:59:59Z")

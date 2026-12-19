@@ -1,9 +1,11 @@
 """Resolve exact publication timestamps from topic-specific YouTube Atom feeds."""
+import json
 from datetime import UTC, datetime
 from urllib.request import urlopen
 from xml.etree import ElementTree as ET
 
 from .archive import NS
+from .paths import DATA
 
 PLAYLISTS = {"video": "UULF", "short": "UUSH", "live": "UULV"}
 
@@ -38,13 +40,25 @@ def playlist_dates(channel, prefix):
 
 def resolve_estimates(channel, records):
     """Only query relevant feeds when the normal RSS collection lacked a time."""
-    pending = {r["video_id"]: r for r in records if r.get("published_estimated")}
+    pending = {r["video_id"]: r for r in records
+               if r.get("published_estimated") or ("published" in r and not r["published"])}
     if not pending:
         return 0
+    total = len(pending)
+    history = DATA / "history" / f"{channel}.jsonl"
+    if history.exists():
+        with history.open(encoding="utf-8") as source:
+            for old in map(json.loads, source):
+                vid = old["video_id"]
+                if vid in pending and old.get("published") and not old.get("published_estimated"):
+                    record = pending.pop(vid)
+                    record["published"] = old["published"]
+                    record.pop("published_estimated", None)
+                    if not pending:
+                        return total
     prefixes = {PLAYLISTS.get(r.get("video_type"), "UULF") for r in pending.values()}
     if "UULF" in prefixes:
         prefixes.add("UULP")  # Popular uploads may include older videos.
-    resolved = 0
     for prefix in sorted(prefixes):
         if not pending:
             break
@@ -52,6 +66,5 @@ def resolve_estimates(channel, records):
         for vid in pending.keys() & dates.keys():
             record = pending.pop(vid)
             record["published"] = dates[vid]
-            del record["published_estimated"]
-            resolved += 1
-    return resolved
+            record.pop("published_estimated", None)
+    return total - len(pending)

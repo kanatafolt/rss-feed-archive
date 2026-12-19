@@ -57,7 +57,7 @@ class ArchiveTest(unittest.TestCase):
 
     @patch("features.reel_shelf.src.archive.read_feed", return_value=[{"video_id": "abc", "published": None}])
     @patch("features.reel_shelf.src.archive.datetime")
-    def test_first_hour_is_preserved(self, clock, feed):
+    def test_first_seen_is_never_a_publication_date(self, clock, feed):
         from datetime import datetime, UTC
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -67,8 +67,8 @@ class ArchiveTest(unittest.TestCase):
                 clock.now.return_value = datetime(2026, 12, 16, hour, 59, 59, tzinfo=UTC)
                 archive.collect("@test", directory)
                 record = json.loads((directory / f"{channel}.jsonl").read_text())
-                self.assertEqual(record["published"], "2026-12-16T07:00:00+00:00")
-                self.assertTrue(record["published_estimated"])
+                self.assertIsNone(record["published"])
+                self.assertEqual(record["first_seen_at"], "2026-12-16T07:59:59+00:00")
 
     @patch("features.reel_shelf.src.archive.read_video_tab")
     @patch("features.reel_shelf.src.archive.read_feed")
@@ -113,3 +113,9 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(archive.page_preview(page, "abc"), "短縮版 & 説明")
         page += r'{"attributedDescription":{"content":"本文\n次の行"}}'
         self.assertEqual(archive.page_preview(page, "abc"), "本文 次の行")
+
+    def test_require_explicit_publication_time(self):
+        for invalid in (None, "2026-12-19", "2026-12-19T16:30:00", "not-a-time"):
+            self.assertIsNone(archive.publication_time(invalid))
+        exact = "2026-12-19T04:00:00+00:00"
+        self.assertEqual(archive.publication_time(exact), exact)
