@@ -69,7 +69,7 @@ function openEditor(initial, characters, initialName) {
     table = draft[game.value][key];
     const channel = feed.find(c => c.handle === game.value);
     definitions = channel.rules?.[key] || {};
-    videos = channel.videos.filter(v => v.type === activeType);
+    videos = channel.videos.filter(v => v.type === activeType && (!characters || inCharacterView(v)));
     find.value = '';
     scope.value = 'all';
     refresh(id);

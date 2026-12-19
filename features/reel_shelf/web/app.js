@@ -175,6 +175,7 @@ function grid(items, container = results) {
 }
 
 let detail = null;
+let alignDetail = false;
 let returnSearch = '';
 const order = $('#detail select');
 
@@ -185,6 +186,7 @@ function groupURL(mode, channel, name) {
 function exitDetail() {
   history.replaceState(null, '', detail.mode);
   detail = null;
+  alignDetail = false;
 }
 
 function navigate() {
@@ -205,7 +207,17 @@ function navigate() {
     if (detail && mode === detail.mode) search.value = returnSearch;
     detail = null;
   }
+  alignDetail = Boolean(detail);
   render();
+}
+
+// Only filter the character view. A character's own voice message, a CV
+// credit on a trailer, and names such as キャストリス are not cast interviews.
+function inCharacterView(video) {
+  const series = video.series || '';
+  if (/声優.*メッセージ|声優列車の旅|声優インタビュー|声優発表|キャスト(?:コメント|インタビュー)/.test(series)) return false;
+  const title = normalize(video.title);
+  return !/(?:声優|出演キャスト).*(?:メッセージ|お祝い|コメント|インタビュー)|キャスト(?:コメント|インタビュー)|周年記念インタビュー.*役|お祝いメッセージ.*cv[:：]/.test(title);
 }
 
 function characterNames(video) {
@@ -292,8 +304,8 @@ function sizeTabs(tabs) {
 
 function showDetailTabs() {
   const {channel, name, mode} = detail;
-  const videos = channel.videos.filter(v => v.type === activeType);
   const byCharacter = mode === '#characters';
+  const videos = channel.videos.filter(v => v.type === activeType && (!byCharacter || inCharacterView(v)));
   const names = listNames(channel, byCharacter, new Set(videos.flatMap(v =>
     byCharacter ? characterNames(v) : [v.series || 'その他'])));
   const label = byCharacter ? 'キャラ' : 'シリーズ';
@@ -436,7 +448,7 @@ function render() {
     return;
   }
   const groups = feed.filter(c => !game || game === c).map(c => {
-    const filtered = c.videos.filter(v => v.type === activeType && (!detail ||
+    const filtered = c.videos.filter(v => v.type === activeType && (!byCharacter || inCharacterView(v)) && (!detail ||
       (byCharacter ? characterNames(v).includes(detail.name) : (v.series || 'その他') === detail.name)))
       .filter(v => normalize([c.name, c.handle, v.title, v.series, ...(byCharacter ? characterNames(v) : [])].join(' ')).includes(query));
     const items = filtered.map(video => ({video, channel:c}));
@@ -450,6 +462,11 @@ function render() {
       showDetailTabs();
     }
     $('#detail h2 small').textContent = matches.length + ' 本';
+    if (alignDetail) {
+      alignDetail = false;
+      const top = panel.querySelector('.series-heading').getBoundingClientRect().top;
+      if (top < 0) window.scrollBy({top:top - 16, behavior:'instant'});
+    }
   } else if (series || byCharacter) {
     results.replaceChildren(...groups.map(group => collection(group, mode)));
     results.querySelectorAll('.mini-tabs').forEach(sizeTabs);
